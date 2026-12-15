@@ -5,3 +5,10 @@ map $http_x_forwarded_proto $forwarded_proto {
     ""      $scheme;
     default $http_x_forwarded_proto;
 }
+
+# 真实客户端 IP：优先 Cloudflare 单值头 CF-Connecting-IP，
+# 没有时（本机回环调试直连）回退到本层 $remote_addr。
+map $http_cf_connecting_ip $real_client_ip {
+    ""      $remote_addr;
+    default $http_cf_connecting_ip;
+}

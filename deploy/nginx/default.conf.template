@@ -9,6 +9,12 @@ server {
     location /api/ {
         proxy_pass http://api:8000;
         proxy_set_header Host $host;
+        # 真实客户端 IP 优先用 Cloudflare 单值头 CF-Connecting-IP
+        # （由 Cloudflare 设置覆盖、客户端伪造不了）；X-Forwarded-For
+        # 经多层代理追加成多跳链，只作辅助。$real_client_ip 由
+        # forwarded-proto.conf.template 的 map 定义，无 CF 头时回退 $remote_addr。
+        proxy_set_header CF-Connecting-IP $http_cf_connecting_ip;
+        proxy_set_header X-Real-IP $real_client_ip;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         # $forwarded_proto 由 forwarded-proto.conf.template 的 map 定义：
         # 有上游（Medusa Nginx）传来的 X-Forwarded-Proto 时透传，否则用本层 $scheme。

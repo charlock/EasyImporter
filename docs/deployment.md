@@ -182,3 +182,24 @@ easyimporter-<version>-<arch>/
 1. 前端 `lint + vitest`，后端 `ruff + pytest`。
 2. 集成测试：用 docker 启动 PostgreSQL、MySQL 和达梦（达梦官方提供 Docker 镜像，需确认授权）三个目标库，覆盖三种策略。
 3. 打 tag 时执行双架构构建、推送镜像，并生成两个架构的离线包作为制品。
+
+## 10. VPS 生产实例（easy-importer.satank.cn）
+
+2026-12-15 按 VPS 容器部署规划改造，生产覆盖见 `docker-compose.prod.yml`：
+
+- 项目 slug 与域名一致 `easy-importer`，容器 `easy-importer-web/api/worker/db`，
+  内网 `easy-importer-net`，生产镜像 `easy-importer-web` / `easy-importer-api`
+  （api 与 worker 共用后者），标签 `EI_VERSION` 设为部署提交短 SHA。
+- web 只绑回环 `127.0.0.1:18085`（1808x 统一段登记）；对外流量经中立入口
+  edge-nginx（`/data/edge`）的 `easy-importer.satank.cn` server 块，
+  通过只放 web 与 edge-nginx 的外部网络 `easy-importer-edge` 直连 web，
+  不再加入 medusa 的共享网络。db/api/worker 只在内网、无宿主机端口。
+- 代码与 `.env` 在 `/data/EasyImporter`；数据在命名卷
+  `easyimporter_pgdata` / `easyimporter_uploads`，生产覆盖以 `external`
+  钉死卷名，项目改名不新建空卷。代码迁 `/srv/easy-importer`、数据迁
+  `/data/easy-importer` 绑定挂载为后续单独一轮，未在本轮实施。
+- web/worker/api/db 均有 healthcheck；真实客户端 IP 优先
+  `CF-Connecting-IP` 单值头，项目 nginx 显式转发。
+- 部署顺序：备份（`pg_dump` + 入口配置）→ 构建新镜像 → 停旧栈 →
+  起新栈验证回环与健康 → 入口 upstream 切 `easy-importer-web:80`
+  并 reload → 验证公网域名与邻站。

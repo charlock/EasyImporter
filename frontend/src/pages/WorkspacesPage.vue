@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "@lucide/vue";
 import { toast } from "vue-sonner";
 
 import { api } from "@/api/client";
+import EmptyState from "@/components/EmptyState.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -205,7 +206,14 @@ void loadUsers();
       <AlertDescription>{{ error }}</AlertDescription>
     </Alert>
 
-    <Table>
+    <EmptyState
+      v-if="!session.workspaces.length"
+      :title="t('dashboard.emptyWorkspacesTitle')"
+      :hint="t('dashboard.emptyWorkspacesHint')"
+    >
+      <Button @click="createOpen = true"><Plus />{{ t("workspaces.create") }}</Button>
+    </EmptyState>
+    <Table v-else>
       <TableHeader>
         <TableRow>
           <TableHead>{{ t("common.name") }}</TableHead>

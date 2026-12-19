@@ -196,8 +196,15 @@ async function removeTask(): Promise<void> {
     :total="total"
     :actions="session.isAdmin ? rowActions : undefined"
     :error="error"
+    :empty-title="t('dashboard.emptyImportsTitle')"
+    :empty-hint="t('dashboard.emptyImportsHint')"
   >
     <template #actions>
+      <Button as-child>
+        <RouterLink to="/import"><Plus />{{ t("import.newImport") }}</RouterLink>
+      </Button>
+    </template>
+    <template #empty-actions>
       <Button as-child>
         <RouterLink to="/import"><Plus />{{ t("import.newImport") }}</RouterLink>
       </Button>

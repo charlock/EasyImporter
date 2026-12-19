@@ -227,12 +227,19 @@ async function removeTemplate(): Promise<void> {
     :total="filtered.length"
     :actions="session.isAdmin ? rowActions : undefined"
     :error="error"
+    :empty-title="t('dashboard.emptyTemplatesTitle')"
+    :empty-hint="t('dashboard.emptyTemplatesHint')"
     show-search
   >
     <template #actions>
       <Button variant="outline" as-child>
         <RouterLink to="/import"><Plus />{{ t("import.newImport") }}</RouterLink>
       </Button>
+      <Button v-if="session.isAdmin && workspaceId != null" as-child>
+        <RouterLink to="/templates/new"><Plus />{{ t("template.create") }}</RouterLink>
+      </Button>
+    </template>
+    <template #empty-actions>
       <Button v-if="session.isAdmin && workspaceId != null" as-child>
         <RouterLink to="/templates/new"><Plus />{{ t("template.create") }}</RouterLink>
       </Button>

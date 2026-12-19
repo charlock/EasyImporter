@@ -59,6 +59,7 @@ const props = withDefaults(
     showSearch?: boolean;
     searchPlaceholder?: string;
     emptyTitle?: string;
+    emptyHint?: string;
     pageSizes?: number[];
   }>(),
   { selectable: true, pageSizes: () => [10, 20, 50] },
@@ -125,7 +126,13 @@ function cellSub(value: ListCellValue): string[] {
       {{ t("list.selectedOf", { selected: selected.size, total }) }}
     </p>
 
-    <EmptyState v-if="!rows.length" :title="emptyTitle ?? t('common.empty')" />
+    <EmptyState
+      v-if="!rows.length"
+      :title="search ? t('common.empty') : (emptyTitle ?? t('common.empty'))"
+      :hint="search ? undefined : emptyHint"
+    >
+      <slot v-if="!search" name="empty-actions" />
+    </EmptyState>
     <template v-else>
       <Table>
         <TableHeader>

@@ -98,16 +98,36 @@ watch(() => props.workspaceId, load, { immediate: true });
 
 <template>
   <div class="space-y-6">
-    <PageHeader :title="t('dashboard.title')" :description="t('dashboard.description')">
-      <template #actions>
-        <Button as-child>
-          <RouterLink to="/import"><FileUp />{{ t("dashboard.newImport") }}</RouterLink>
-        </Button>
-        <Button v-if="session.isAdmin" variant="outline" as-child>
-          <RouterLink to="/templates/new"><Plus />{{ t("dashboard.newTemplate") }}</RouterLink>
-        </Button>
-      </template>
-    </PageHeader>
+    <PageHeader :title="t('dashboard.title')" :description="t('dashboard.description')" />
+
+    <!-- 主动作区：核心动作「新建导入」置顶突出，借 SaaS 仪表盘层级 -->
+    <section
+      class="relative overflow-hidden rounded-xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-6"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="max-w-xl space-y-1">
+          <h2 class="text-lg font-semibold">{{ t("dashboard.heroTitle") }}</h2>
+          <p class="text-sm text-muted-foreground">{{ t("dashboard.heroDesc") }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <Button size="lg" as-child>
+            <RouterLink to="/import"><FileUp />{{ t("dashboard.newImport") }}</RouterLink>
+          </Button>
+          <Button v-if="session.isAdmin" size="lg" variant="outline" as-child>
+            <RouterLink to="/templates/new"><Plus />{{ t("dashboard.newTemplate") }}</RouterLink>
+          </Button>
+        </div>
+      </div>
+    </section>
+
+    <Alert v-if="!loading && failed > 0" variant="destructive" class="flex items-center justify-between gap-3">
+      <AlertDescription class="flex items-center gap-2">
+        <CircleX class="size-4 shrink-0" />{{ t("dashboard.failedAlert", { n: failed }) }}
+      </AlertDescription>
+      <Button variant="outline" size="sm" as-child>
+        <RouterLink to="/imports">{{ t("dashboard.failedAction") }}</RouterLink>
+      </Button>
+    </Alert>
 
     <Alert v-if="error" variant="destructive">
       <AlertDescription>{{ error }}</AlertDescription>
@@ -124,7 +144,7 @@ watch(() => props.workspaceId, load, { immediate: true });
         <Card>
           <CardHeader class="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle class="text-sm font-medium">{{ t("dashboard.workspaces") }}</CardTitle>
-            <FolderCog class="size-4 text-muted-foreground" />
+            <span class="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary"><FolderCog class="size-4" /></span>
           </CardHeader>
           <CardContent>
             <Skeleton v-if="loading" class="h-8 w-16" />
@@ -134,7 +154,7 @@ watch(() => props.workspaceId, load, { immediate: true });
         <Card>
           <CardHeader class="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle class="text-sm font-medium">{{ t("dashboard.templates") }}</CardTitle>
-            <LayoutTemplate class="size-4 text-muted-foreground" />
+            <span class="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary"><LayoutTemplate class="size-4" /></span>
           </CardHeader>
           <CardContent>
             <Skeleton v-if="loading" class="h-8 w-16" />
@@ -144,7 +164,7 @@ watch(() => props.workspaceId, load, { immediate: true });
         <Card>
           <CardHeader class="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle class="text-sm font-medium">{{ t("dashboard.datasources") }}</CardTitle>
-            <Database class="size-4 text-muted-foreground" />
+            <span class="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary"><Database class="size-4" /></span>
           </CardHeader>
           <CardContent>
             <Skeleton v-if="loading" class="h-8 w-16" />
@@ -154,7 +174,7 @@ watch(() => props.workspaceId, load, { immediate: true });
         <Card>
           <CardHeader class="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle class="text-sm font-medium">{{ t("dashboard.imports") }}</CardTitle>
-            <Activity class="size-4 text-muted-foreground" />
+            <span class="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary"><Activity class="size-4" /></span>
           </CardHeader>
           <CardContent>
             <Skeleton v-if="loading" class="h-8 w-16" />
@@ -184,7 +204,15 @@ watch(() => props.workspaceId, load, { immediate: true });
               <Skeleton class="h-8 w-full" />
               <Skeleton class="h-8 w-full" />
             </div>
-            <EmptyState v-else-if="!recent.length" :title="t('dashboard.noImports')" />
+            <EmptyState
+              v-else-if="!recent.length"
+              :title="t('dashboard.emptyImportsTitle')"
+              :hint="t('dashboard.emptyImportsHint')"
+            >
+              <Button as-child>
+                <RouterLink to="/import"><FileUp />{{ t("dashboard.newImport") }}</RouterLink>
+              </Button>
+            </EmptyState>
             <Table v-else>
               <TableHeader>
                 <TableRow>

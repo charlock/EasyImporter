@@ -1,6 +1,6 @@
 export default {
   app: { name: "EasyImporter", subtitle: "Excel import tool", tagline: "Turn tidying, mapping and importing into a reusable template" },
-  nav: { imports: "History", password: "Password", import: "New import", templates: "Templates", datasources: "Datasources", admin: "Admin", logout: "Sign out", dashboard: "Dashboard", users: "Users", workspaces: "Workspaces", settings: "Settings", groupMain: "Import", groupAdmin: "Admin", groupSystem: "System" },
+  nav: { imports: "Import history", password: "Change password", import: "Import Excel", templates: "Import templates", datasources: "Data sources", admin: "System admin", logout: "Sign out", users: "User accounts", workspaces: "Workspaces", settings: "Account settings" },
   theme: { light: "Light", dark: "Dark", system: "System", title: "Theme" },
   auth: {
     login: "Sign in", username: "Username", password: "Password", submit: "Sign in",
@@ -23,7 +23,7 @@ export default {
   },
   workspace: { label: "Workspace", none: "No workspace yet" },
   import: {
-    title: "Import", pickTemplate: "Choose a template", upload: "Upload Excel",
+    title: "Import Excel", pickTemplate: "Choose a template", upload: "Upload Excel",
     drop: "Drop an .xlsx file here, or click to choose", parsing: "Parsing", rows: "rows",
     errors: "errors", submit: "Submit import", hiddenRows: "Includes {n} hidden rows",
     headerMismatch: "The file is missing columns the template requires",
@@ -61,7 +61,7 @@ export default {
     selectedCount: "{n} selected", viewExpiredMapping: "The mapping of this template version is no longer available",
     operator: "Operator", createdAt: "Created at",
     dataViewReadOnly: "Read-only: cells cannot be edited and there is nothing to submit",
-    newImport: "New import",
+    newImport: "Import Excel",
   },
   list: {
     selectedOf: "{selected} of {total} row(s) selected",
@@ -77,7 +77,7 @@ export default {
     FAILED: "Failed", CANCELLED: "Cancelled", UNKNOWN: "Needs review",
   },
   template: {
-    title: "Templates", create: "New template", target: "Target table", strategy: "Write strategy",
+    title: "Import templates", create: "New import template", target: "Target table", strategy: "Write strategy",
     businessKeys: "Business keys", scopeColumns: "Scope columns", headerRows: "Header rows",
     headerStart: "Header start row", sheet: "Sheet", mapping: "Field mapping",
     unpivot: "Unpivot", synonyms: "Synonyms",
@@ -159,7 +159,7 @@ export default {
   role: { admin: "Admin", importer: "Importer" },
   grid: { rowNo: "Row", defaultHint: "Will use default {value}" },
   home: {
-    title: "Workspace guide", greeting: "Welcome back, {name}",
+    title: "Workbench", greeting: "Welcome back, {name}",
     subtitle: "Follow the steps to finish today's imports",
     stepWorkspace: "Confirm workspace", stepWorkspaceDesc: "Current workspace: {name}. Switch from the top bar if needed.",
     stepWorkspaceNone: "You have no workspace yet. Please contact an admin.",
@@ -172,7 +172,7 @@ export default {
     stepResult: "Check results", stepResultDesc: "{n} recent tasks, {ok} succeeded.",
     stepResultFailed: "{n} tasks failed. Handle them first.",
     stepResultNone: "After your first import, results and error reports appear here.",
-    goImport: "Start importing", viewResults: "View import history", manageTemplates: "Manage templates",
+    goImport: "Start importing", viewResults: "View import history", manageTemplates: "Manage import templates",
     recent: "Recent imports",
   },
   dashboard: {
@@ -180,7 +180,7 @@ export default {
     workspaces: "Workspaces", templates: "Templates", datasources: "Datasources", imports: "Imports",
     succeeded: "Succeeded", failed: "Failed", successRate: "Success rate",
     recent: "Recent imports", viewAll: "View all", noImports: "No imports in this workspace yet",
-    quick: "Quick actions", newImport: "New import", newTemplate: "New template",
+    quick: "Quick actions", newImport: "Import Excel", newTemplate: "New import template",
     health: "Service status", healthOk: "Service is up", healthFail: "Service is down",
     trend: "Imports in the last 7 days", trendEmpty: "No imports in the last 7 days",
     needWorkspace: "Create a workspace before importing",
@@ -196,14 +196,14 @@ export default {
     emptyWorkspacesHint: "Workspaces isolate templates, members and history. Create one to start.",
   },
   settings: {
-    title: "Settings", description: "Appearance, language and system info",
+    title: "Account settings", description: "Password and system info",
     appearance: "Appearance", appearanceDesc: "Light, dark, or follow the system",
     language: "Language", languageDesc: "Switches the UI language immediately",
     about: "About", version: "Version", repo: "Repository", health: "Backend service",
     healthOk: "Up", healthFail: "Down",
   },
   users: {
-    title: "Users", description: "Create accounts, change roles and disable accounts",
+    title: "User accounts", description: "Create accounts, change roles and disable accounts",
     create: "New user", newPassword: "New password", resetPassword: "Reset password",
     resetTitle: "Reset the password for {name}", resetDesc: "Set a new password of at least 8 characters",
     created: "User created", updated: "Saved", passwordReset: "Password reset",

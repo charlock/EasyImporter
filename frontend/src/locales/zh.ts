@@ -1,6 +1,6 @@
 export default {
   app: { name: "EasyImporter", subtitle: "Excel 导入工具", tagline: "把整理表格、对字段、导入变成一次配置、反复使用的模板" },
-  nav: { imports: "导入记录", password: "修改密码", import: "新建导入", templates: "模板", datasources: "数据源", admin: "管理", logout: "退出", dashboard: "概览", users: "用户管理", workspaces: "工作区管理", settings: "设置", groupMain: "导入", groupAdmin: "管理", groupSystem: "系统" },
+  nav: { imports: "导入记录", password: "修改密码", import: "上传导入", templates: "导入模板", datasources: "数据源", admin: "系统管理", logout: "退出登录", users: "用户账号", workspaces: "工作区", settings: "账号设置" },
   theme: { light: "浅色", dark: "深色", system: "跟随系统", title: "主题" },
   auth: {
     login: "登录", username: "用户名", password: "密码", submit: "登录",
@@ -22,7 +22,7 @@ export default {
   },
   workspace: { label: "工作区", none: "还没有工作区" },
   import: {
-    title: "导入", pickTemplate: "选择模板", upload: "上传 Excel",
+    title: "上传导入", pickTemplate: "选择模板", upload: "上传 Excel",
     drop: "拖拽 .xlsx 文件到这里，或点击选择", parsing: "正在解析", rows: "行",
     errors: "处错误", submit: "提交导入", hiddenRows: "包含隐藏行 {n} 行",
     headerMismatch: "文件缺少模板要求的表头", noErrors: "没有错误，可以提交",
@@ -73,7 +73,7 @@ export default {
     FAILED: "失败", CANCELLED: "已取消", UNKNOWN: "待核对",
   },
   template: {
-    title: "模板", create: "新建模板", target: "目标表", strategy: "写入策略",
+    title: "导入模板", create: "新建导入模板", target: "目标表", strategy: "写入策略",
     businessKeys: "业务键", scopeColumns: "范围列", headerRows: "表头行数",
     headerStart: "表头起始行", sheet: "工作表", mapping: "字段映射",
     unpivot: "拆行", synonyms: "同义词",
@@ -154,7 +154,7 @@ export default {
   role: { admin: "管理员", importer: "导入员" },
   grid: { rowNo: "行号", defaultHint: "将使用默认值 {value}" },
   home: {
-    title: "工作区向导", greeting: "{name}，欢迎回来",
+    title: "工作台", greeting: "{name}，欢迎回来",
     subtitle: "按步骤完成今天的导入工作",
     stepWorkspace: "确认工作区", stepWorkspaceDesc: "当前工作区：{name}。如需切换，用顶部切换器。",
     stepWorkspaceNone: "你还没有被分配工作区，请联系管理员。",
@@ -167,7 +167,7 @@ export default {
     stepResult: "查看结果", stepResultDesc: "最近 {n} 个任务，成功 {ok} 个。",
     stepResultFailed: "有 {n} 个任务失败，先处理再继续。",
     stepResultNone: "完成第一次导入后，结果与错误报告会出现在这里。",
-    goImport: "开始导入", viewResults: "查看导入记录", manageTemplates: "管理模板",
+    goImport: "开始导入", viewResults: "查看导入记录", manageTemplates: "管理导入模板",
     recent: "最近导入",
   },
   dashboard: {
@@ -175,7 +175,7 @@ export default {
     workspaces: "工作区", templates: "模板", datasources: "数据源", imports: "导入任务",
     succeeded: "成功", failed: "失败", successRate: "成功率",
     recent: "最近导入", viewAll: "查看全部", noImports: "当前工作区还没有导入任务",
-    quick: "快捷操作", newImport: "新建导入", newTemplate: "新建模板",
+    quick: "快捷操作", newImport: "上传导入", newTemplate: "新建导入模板",
     health: "服务状态", healthOk: "服务正常", healthFail: "服务异常",
     trend: "最近 7 天导入", trendEmpty: "最近 7 天没有导入记录",
     needWorkspace: "先创建一个工作区再开始导入",
@@ -191,20 +191,20 @@ export default {
     emptyWorkspacesHint: "工作区隔离模板、成员与导入记录，先创建一个再开始。",
   },
   settings: {
-    title: "设置", description: "外观、语言与系统信息",
+    title: "账号设置", description: "修改密码与系统信息",
     appearance: "外观", appearanceDesc: "选择浅色、深色或跟随系统",
     language: "语言", languageDesc: "界面语言，切换后立即生效",
     about: "关于", version: "版本", repo: "代码仓库", health: "后端服务",
     healthOk: "正常", healthFail: "异常",
   },
   users: {
-    title: "用户管理", description: "创建账号、调整角色与停用账号",
+    title: "用户账号", description: "创建账号、调整角色与停用账号",
     create: "新建用户", newPassword: "新密码", resetPassword: "重置密码",
     resetTitle: "重置 {name} 的密码", resetDesc: "设置一个至少 8 位的新密码",
     created: "用户已创建", updated: "已保存", passwordReset: "密码已重置",
   },
   workspaces: {
-    title: "工作区管理", description: "管理工作区、重命名与成员",
+    title: "工作区", description: "管理工作区、重命名与成员",
     create: "新建工作区", rename: "重命名", delete: "删除工作区",
     deleteTitle: "删除工作区", deleteDesc: "该工作区的模板与导入记录也会一并删除，且不可恢复。",
     members: "成员", membersDesc: "选择可以访问该工作区的导入员",

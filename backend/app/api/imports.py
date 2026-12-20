@@ -194,7 +194,9 @@ def get_import(workspace_id: int, import_id: int, user: User = Depends(current_u
     ensure_member(db, user, workspace_id)
     task = _task(db, workspace_id, import_id)
     operator = db.get(User, task.operator_id)
-    return _out(task, operator.username if operator else "")
+    datasource = db.get(Datasource, task.datasource_id)
+    return _out(task, operator.username if operator else "",
+                datasource.db_type if datasource else "")
 
 
 @router.delete("/workspaces/{workspace_id}/imports/{import_id}")
@@ -461,6 +463,8 @@ def export_sql(workspace_id: int, payload: ExportSqlIn,
                 nullable=any(row.get(column) in (None, "") for row in rows),
             ) for column in data_columns]
         for constant in mapping.constants:
+            if constant.require_input:
+                continue  # 自定义列：保留用户填入并随行提交的值
             value = resolve_constant(constant.value, task, operator.username if operator else "")
             for row in rows:
                 row[constant.db_column] = value
@@ -514,15 +518,41 @@ def export_sql(workspace_id: int, payload: ExportSqlIn,
     except ExportError as exc:
         raise ApiError("VALIDATION_FAILED", {"field": "target"}, str(exc)) from exc
     if payload.preview:
-        return {
-            "tables": [{
+        def sample(table: ExportTable) -> tuple[list[dict], int]:
+            rows = table.rows
+            if payload.preview_filter:
+                needle = payload.preview_filter.lower()
+                rows = [row for row in rows if any(
+                    needle in str(row.get(column, "")).lower()
+                    for column in table.data_columns)]
+            if payload.preview_sort in table.data_columns:
+                rows = sorted(rows, key=lambda row: (
+                    row.get(payload.preview_sort) is None,
+                    str(row.get(payload.preview_sort, ""))),
+                    reverse=payload.preview_desc)
+            total = len(rows)
+            start = (payload.preview_page - 1) * payload.preview_size
+            page_rows = rows[start:start + payload.preview_size]
+            return ([{column: row.get(column) for column in table.data_columns}
+                     for row in page_rows], total)
+
+        table_items = []
+        for table in tables.values():
+            key = f"{table.schema}.{table.table}" if table.schema else table.table
+            if payload.preview_table and key != payload.preview_table:
+                sample_rows, filtered = [], len(table.rows)
+            else:
+                sample_rows, filtered = sample(table)
+            table_items.append({
                 "schema": table.schema, "table": table.table,
                 "import_ids": table.import_ids, "row_count": len(table.rows),
+                "filtered_count": filtered,
                 "columns": table.data_columns, "ddl_source": table.ddl_source,
                 "business_keys": table.business_keys or table.primary_keys,
-                "sample_rows": [{column: row.get(column) for column in table.data_columns}
-                                for row in table.rows[:20]],
-            } for table in tables.values()],
+                "sample_rows": sample_rows,
+            })
+        return {
+            "tables": table_items,
             "total_rows": total_rows,
             "skipped": skipped,
             "warnings": warnings,

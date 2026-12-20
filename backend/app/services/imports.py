@@ -102,8 +102,12 @@ def execute(db: Session, task: ImportTask) -> None:
         _fail(db, task, "ROW_VALIDATION_FAILED", f"复核发现 {len(errors)} 处错误，未写入", errors)
         return
 
-    # constants 由 worker 填充，覆盖前端提交的同名字段。
+    # constants 由 worker 填充，覆盖前端提交的同名字段；require_input 的
+    # 自定义列以用户导入时填入并已随行提交的值为准，模板 value 只是默认值，
+    # 不能覆盖（曾把 period 等填入值冲成空）。
     for constant in mapping.constants:
+        if constant.require_input:
+            continue
         value = resolve_constant(constant.value, task, operator.username if operator else "")
         for row in cleaned_rows:
             row[constant.db_column] = value

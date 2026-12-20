@@ -9,7 +9,6 @@ import { RouterLink, useRouter } from "vue-router";
 import { CircleX, Download, Eye, Plus, Trash2 } from "@lucide/vue";
 
 import { api } from "@/api/client";
-import ExportSqlDialog from "@/components/import/ExportSqlDialog.vue";
 import ListShell from "@/components/list/ListShell.vue";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -56,9 +55,6 @@ const status = ref("all");
 const templateId = ref("all");
 const error = ref("");
 const selected = ref(new Set<number>());
-const exportTasks = ref<ImportTask[]>([]);
-const exportOpen = ref(false);
-const selectedTasks = computed(() => tasks.value.filter((task) => selected.value.has(task.id)));
 const deleteTarget = ref<ImportTask | null>(null);
 const deleteOpen = ref(false);
 const deleting = ref(false);
@@ -128,7 +124,7 @@ function rowActions(task: ImportTask): ListAction[] {
       icon: Download,
       disabled: task.status !== "SUCCEEDED",
       title: task.status === "SUCCEEDED" ? undefined : t("import.exportOnlySucceeded"),
-      onClick: () => openExport([task]),
+      onClick: () => router.push(`/imports/${task.id}/exports`),
     },
   ];
   if (session.isAdmin) {
@@ -144,9 +140,8 @@ function rowActions(task: ImportTask): ListAction[] {
   return actions;
 }
 
-function openExport(list: ImportTask[]): void {
-  exportTasks.value = list;
-  exportOpen.value = true;
+function openBatchExport(): void {
+  router.push({ path: "/imports/exports", query: { ids: [...selected.value].join(",") } });
 }
 
 async function load(): Promise<void> {
@@ -239,7 +234,7 @@ async function removeTask(): Promise<void> {
     :empty-hint="t('dashboard.emptyImportsHint')"
   >
     <template #actions>
-      <Button v-if="selected.size" variant="outline" @click="openExport(selectedTasks)">
+      <Button v-if="selected.size" variant="outline" @click="openBatchExport">
         <Download />{{ t("import.exportBatch", { n: selected.size }) }}
       </Button>
       <Button as-child>
@@ -277,8 +272,6 @@ async function removeTask(): Promise<void> {
     </template>
   </ListShell>
   </div>
-
-  <ExportSqlDialog v-model:open="exportOpen" :workspace-id="workspaceId" :tasks="exportTasks" />
 
   <!-- 删除二次确认（后端为硬删除：任务 + 日志 + 错误 + 磁盘文件） -->
   <AlertDialog v-model:open="deleteOpen">

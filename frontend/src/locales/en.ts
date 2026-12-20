@@ -65,7 +65,7 @@ export default {
     exportSummary: "{tables} tables · {rows} rows · ~{kb} KB",
     exportSkipped: "Skipped", exportDownload: "Download .sql",
     exportOnlySucceeded: "Only succeeded records can be exported", exportBatch: "Export SQL ({n})",
-    exportSampleHint: "First 20 rows per table", exportDdlLive: "Live source schema",
+    exportSampleHint: "First 20 rows per table", exportOptions: "Export options", exportFilter: "Filter keyword", exportPageInfo: "Page {page} / {pages} · {total} rows", exportDdlLive: "Live source schema",
     exportDdlInferred: "Inferred from data",
     deleteTaskTitle: "Delete import record",
     deleteTaskConfirm: "Delete import record #{id} ({file})? Its logs, error records and files will be deleted too. This cannot be undone.",

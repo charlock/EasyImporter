@@ -61,7 +61,7 @@ export default {
     exportSummary: "{tables} 张表 · {rows} 行 · 约 {kb} KB",
     exportSkipped: "已跳过", exportDownload: "下载 .sql",
     exportOnlySucceeded: "仅成功记录可导出", exportBatch: "批量导出 SQL（{n}）",
-    exportSampleHint: "每表预览前 20 行", exportDdlLive: "源库真实结构",
+    exportSampleHint: "每表预览前 20 行", exportOptions: "导出选项", exportFilter: "过滤关键字", exportPageInfo: "第 {page} / {pages} 页 · 共 {total} 行", exportDdlLive: "源库真实结构",
     exportDdlInferred: "按数据推断",
     deleteTaskTitle: "删除导入记录",
     deleteTaskConfirm: "确定删除导入记录 #{id}（{file}）吗？相关的日志、错误记录与磁盘文件也会一并删除，该操作不可恢复。",

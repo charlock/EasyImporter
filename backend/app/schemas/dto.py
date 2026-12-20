@@ -335,3 +335,11 @@ class ExportSqlIn(BaseModel):
     target_schema: str | None = None  # 覆盖目标 schema（批量时对所有表生效）
     target_table: str | None = None  # 覆盖目标表名（仅单条记录）
     preview: bool = False
+    # 数据预览分页/过滤/排序（仅 preview 时用）：table 为 "schema.table"，
+    # filter 为全列关键字，sort 为列名。
+    preview_table: str = ""
+    preview_page: int = Field(default=1, ge=1)
+    preview_size: int = Field(default=20, ge=1, le=100)
+    preview_filter: str = ""
+    preview_sort: str = ""
+    preview_desc: bool = False

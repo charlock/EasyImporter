@@ -83,6 +83,7 @@ class _FakeTarget:
             ColumnInfo("serial_no", "VARCHAR(64)", nullable=False, comment="流水号"),
             ColumnInfo("month", "VARCHAR(16)", nullable=False),
             ColumnInfo("amount", "DECIMAL(18,2)", nullable=True),
+            ColumnInfo("period", "VARCHAR(16)", nullable=True),
         ], unique_keys=[UniqueKey("uk", ("serial_no", "month"))])
 
 
@@ -184,3 +185,44 @@ def test_export_inferred_fallback_and_all_skipped(env, monkeypatch):
     rejected = client.post(f"/api/v1/workspaces/{workspace_id}/imports/export-sql", json={
         "import_ids": [99999], "dialect": "postgres", "preview": True}, headers=headers)
     assert rejected.status_code == 422
+
+
+def test_export_keeps_require_input_constant(env, monkeypatch):
+    """自定义列 period：用户填入值随行提交，导出不得被模板空值覆盖。"""
+    client, _tmp = env
+    me = _login(client)
+    headers = _csrf(client, me)
+    workspace = client.post("/api/v1/workspaces", json={"name": "财务部"}, headers=headers).json()
+    monkeypatch.setattr("app.api.templates.get_target", lambda item: _FakeTarget())
+    monkeypatch.setattr("app.api.imports.get_target", lambda item: _FakeTarget())
+    datasource = client.post("/api/v1/datasources", json={
+        "name": "财务库", "db_type": "postgres", "host": "127.0.0.1", "port": 5432,
+        "database": "finance", "username": "ei", "password": "secret"}, headers=headers).json()
+    template = client.post(f"/api/v1/workspaces/{workspace['id']}/templates", json={
+        "name": "水单", "datasource_id": datasource["id"], "target_table": "bills",
+        "strategy": "APPEND", "business_keys": [],
+        "mapping": {"columns": [{"excel_path": ["流水号"], "db_column": "serial_no"},
+                                {"excel_path": ["月份"], "db_column": "month"}],
+                    "constants": [{"db_column": "period", "value": "",
+                                   "require_input": True}]}}, headers=headers)
+    assert template.status_code == 200, template.text
+    rows = gzip.compress((json.dumps(
+        {"_row": 2, "serial_no": "S1", "month": "2026-12", "period": "202612"}) + "\n").encode())
+    response = client.post(
+        f"/api/v1/workspaces/{workspace['id']}/imports",
+        data={"meta": json.dumps({"template_id": template.json()["id"],
+                                  "template_version": 1, "row_count": 1})},
+        files={"file": ("水单.xlsx", b"PK\x03\x04fake", "application/octet-stream"),
+               "rows": ("rows.jsonl.gz", rows, "application/gzip")},
+        headers=headers)
+    assert response.status_code == 202, response.text
+    import_id = response.json()["id"]
+    _set_status(env, import_id, SUCCEEDED)
+    preview = client.post(
+        f"/api/v1/workspaces/{workspace['id']}/imports/export-sql",
+        json={"import_ids": [import_id], "dialect": "postgres", "preview": True},
+        headers=headers)
+    assert preview.status_code == 200, preview.text
+    sample = preview.json()["tables"][0]["sample_rows"][0]
+    assert sample["period"] == "202612"
+    assert "'202612'" in preview.json()["sql_preview"]

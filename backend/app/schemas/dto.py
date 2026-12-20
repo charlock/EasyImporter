@@ -275,6 +275,7 @@ class ImportOut(BaseModel):
     operator: str = ""
     file_name: str = ""
     target_table: str = ""
+    datasource_type: str = ""
     strategy: str = ""
     row_count: int = 0
     processed: int = 0
@@ -322,3 +323,15 @@ class Page(BaseModel):
     total: int
     page: int
     size: int
+
+
+class ExportSqlIn(BaseModel):
+    import_ids: list[int] = Field(min_length=1, max_length=100)
+    dialect: str  # postgres / mysql / dameng
+    content: str = "both"  # both / ddl / data
+    syntax: str = "insert"  # insert / upsert
+    create_mode: str = "if_not_exists"  # if_not_exists / drop / plain
+    transaction: bool = True
+    target_schema: str | None = None  # 覆盖目标 schema（批量时对所有表生效）
+    target_table: str | None = None  # 覆盖目标表名（仅单条记录）
+    preview: bool = False

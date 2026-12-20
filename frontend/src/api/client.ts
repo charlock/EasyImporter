@@ -146,6 +146,33 @@ export async function fetchBlob(path: string): Promise<Blob> {
   return response.blob();
 }
 
+/** POST 取回文件内容（导出 SQL 等带参数的下载），文件名取响应头。 */
+export async function postBlob(
+  path: string,
+  body: unknown,
+): Promise<{ blob: Blob; filename: string }> {
+  const response = await fetch(`${API_PREFIX}${path}`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
+      ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    const error = text
+      ? (JSON.parse(text) as ApiErrorBody)
+      : { code: "UNKNOWN", message: response.statusText };
+    notifyIfSessionExpired(response.status, error.code, path);
+    throw new ApiError(response.status, error);
+  }
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const match = /filename="([^"]+)"/.exec(disposition);
+  return { blob: await response.blob(), filename: match?.[1] ?? "export.sql" };
+}
+
 /** 触发浏览器下载一个受会话保护的文件。 */
 export async function download(path: string, filename: string): Promise<void> {
   const response = await fetch(`${API_PREFIX}${path}`, { credentials: "same-origin" });

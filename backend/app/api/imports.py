@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from openpyxl import Workbook
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
@@ -42,23 +42,35 @@ from app.schemas.dto import (
     ImportErrorOut,
     ImportLogOut,
     ImportMeta,
+    ExportSqlIn,
     ImportOut,
+    Mapping,
     Page,
     PreviewScopeIn,
     ResolveIn,
 )
-from app.services.imports import read_rows
+from app.rules.engine import build_rules, validate_row
+from app.services.imports import read_rows, resolve_constant
+from app.services.sql_export import (
+    DIALECTS,
+    ExportColumn,
+    ExportError,
+    ExportTable,
+    build_script,
+)
+from app.services.table_inference import infer_column_type
+from app.services.templates import mapped_columns
 
 router = APIRouter(tags=["imports"])
 
 XLSX_MAGIC = b"PK"
 
 
-def _out(task: ImportTask, operator: str = "") -> ImportOut:
+def _out(task: ImportTask, operator: str = "", datasource_type: str = "") -> ImportOut:
     return ImportOut(
         id=task.id, status=task.status, template_id=task.template_id,
         template_version=task.template_version, operator=operator, file_name=task.file_name,
-        target_table=task.target_table,
+        target_table=task.target_table, datasource_type=datasource_type,
         strategy=task.strategy, row_count=task.row_count, processed=task.processed,
         inserted=task.inserted, updated=task.updated, deleted=task.deleted,
         counts_exact=task.counts_exact, error_count=task.error_count, failure_code=task.failure_code,
@@ -170,7 +182,9 @@ def list_imports(workspace_id: int, status: str | None = None, template_id: int 
     total = db.scalar(select(func.count()).select_from(query.subquery()))
     tasks = db.scalars(query.order_by(ImportTask.id.desc()).offset((page - 1) * size).limit(size)).all()
     names = _operator_names(db, tasks)
-    return Page(items=[_out(task, names.get(task.operator_id, "")).model_dump() for task in tasks],
+    types = dict(db.execute(select(Datasource.id, Datasource.db_type)).all())
+    return Page(items=[_out(task, names.get(task.operator_id, ""),
+                            types.get(task.datasource_id, "")).model_dump() for task in tasks],
                 total=total or 0, page=page, size=size)
 
 
@@ -358,6 +372,167 @@ def resolve_import(workspace_id: int, import_id: int, payload: ResolveIn,
         raise ApiError("VALIDATION_FAILED", {"field": "outcome"})
     db.commit()
     return _out(task)
+
+
+@router.post("/workspaces/{workspace_id}/imports/export-sql")
+def export_sql(workspace_id: int, payload: ExportSqlIn,
+               user: User = Depends(current_user), db: Session = Depends(get_session)):
+    """导出成功导入记录的 DDL + 数据为可执行 SQL（单条或勾选批量）。
+
+    preview=true 时返回 JSON 预览（表清单、每表前 20 行样本、SQL 头部、跳过
+    与警告清单），否则返回 .sql 文件。批量按目标表合并：同表多条记录 DDL
+    只生成一次、数据合并；非成功记录与行数据已过期的记录跳过并在预览里
+    列明，全部不可导出时 422。
+    """
+    ensure_member(db, user, workspace_id)
+    if payload.dialect not in DIALECTS:
+        raise ApiError("VALIDATION_FAILED", {"field": "dialect"})
+    if payload.content not in {"both", "ddl", "data"}:
+        raise ApiError("VALIDATION_FAILED", {"field": "content"})
+    if payload.syntax not in {"insert", "upsert"}:
+        raise ApiError("VALIDATION_FAILED", {"field": "syntax"})
+    if payload.create_mode not in {"if_not_exists", "drop", "plain"}:
+        raise ApiError("VALIDATION_FAILED", {"field": "create_mode"})
+    if payload.target_table and len(payload.import_ids) > 1:
+        raise ApiError("VALIDATION_FAILED", {"field": "target_table"})
+
+    skipped: list[dict] = []
+    warnings: list[str] = []
+    tables: dict[tuple[str, str], ExportTable] = {}
+    source_dialect = payload.dialect
+    total_rows = 0
+    for import_id in dict.fromkeys(payload.import_ids):
+        task = db.get(ImportTask, import_id)
+        if task is None or task.workspace_id != workspace_id:
+            skipped.append({"import_id": import_id, "reason": "记录不存在"})
+            continue
+        if task.status != SUCCEEDED:
+            skipped.append({"import_id": import_id, "reason": f"状态为 {task.status}，仅成功记录可导出"})
+            continue
+        if not task.rows_path or not Path(task.rows_path).exists():
+            skipped.append({"import_id": import_id, "reason": "行数据已过保留期被清理"})
+            continue
+        version = db.get(TemplateVersion, (task.template_id, task.template_version))
+        datasource = db.get(Datasource, task.datasource_id)
+        if version is None or datasource is None:
+            skipped.append({"import_id": import_id, "reason": "模板版本或数据源已不存在"})
+            continue
+        source_dialect = datasource.db_type
+        raw_rows = read_rows(task.rows_path)
+        mapping = Mapping.model_validate(version.mapping)
+        data_columns = sorted(mapped_columns(mapping))
+        operator = db.get(User, task.operator_id)
+        schema_name = payload.target_schema if payload.target_schema is not None else task.target_schema
+        table_name = payload.target_table or task.target_table
+
+        # DDL 优先源库真实结构（全表列 + 主键/唯一键/注释）；连不上或表已
+        # 变更时降级为按映射列数据推断，并记警告。数据清洗与 worker 一致：
+        # 有真实结构时走 validate_row（类型转换 + 默认值），否则原样 + 常量。
+        columns: list[ExportColumn] = []
+        primary_keys: list[str] = []
+        unique_keys: list[tuple[str, ...]] = []
+        ddl_source = "live"
+        rows: list[dict] = []
+        try:
+            table_schema = get_target(datasource).get_table_schema(
+                task.target_schema or None, task.target_table)
+            if not table_schema.columns:
+                raise ValueError("源表无列")
+            columns = [ExportColumn(name=column.name, type=column.type,
+                                    nullable=column.nullable, comment=column.comment,
+                                    default=column.default,
+                                    is_primary_key=column.is_primary_key)
+                       for column in table_schema.columns]
+            primary_keys = [column.name for column in table_schema.columns if column.is_primary_key]
+            unique_keys = [tuple(key.columns) for key in table_schema.unique_keys]
+            rules = [rule for rule in build_rules(table_schema.columns, version.rule_overrides)
+                     if rule.db_column in mapped_columns(mapping)]
+            for raw in raw_rows:
+                cleaned, _errors, _defaults = validate_row(rules, raw, int(raw.get("_row", 0)))
+                rows.append(cleaned)
+        except Exception as exc:  # 源库不可达/表变更：推断降级，不阻断导出
+            ddl_source = "inferred"
+            warnings.append(f"记录 #{task.id}：源库结构读取失败（{type(exc).__name__}），"
+                            "DDL 已按数据推断，类型与约束请核对")
+            rows = [{column: raw.get(column) for column in data_columns} for raw in raw_rows]
+            columns = [ExportColumn(
+                name=column,
+                type=infer_column_type([row.get(column) for row in rows][:500]),
+                nullable=any(row.get(column) in (None, "") for row in rows),
+            ) for column in data_columns]
+        for constant in mapping.constants:
+            value = resolve_constant(constant.value, task, operator.username if operator else "")
+            for row in rows:
+                row[constant.db_column] = value
+        total_rows += len(rows)
+        if total_rows > 500_000:
+            raise ApiError("VALIDATION_FAILED", {"field": "import_ids"},
+                           "导出行数超过 50 万，请分批勾选")
+
+        key = (schema_name, table_name)
+        existing = tables.get(key)
+        if existing is None:
+            tables[key] = ExportTable(
+                schema=schema_name, table=table_name, columns=columns,
+                data_columns=data_columns, rows=rows, primary_keys=primary_keys,
+                unique_keys=unique_keys, business_keys=list(version.business_keys),
+                ddl_source=ddl_source, import_ids=[task.id])
+        else:
+            existing.rows.extend(rows)
+            existing.import_ids.append(task.id)
+            for column in data_columns:
+                if column not in existing.data_columns:
+                    existing.data_columns.append(column)
+            known = {column.name for column in existing.columns}
+            for column in columns:
+                if column.name not in known:
+                    existing.columns.append(column)
+            if ddl_source == "inferred":
+                existing.ddl_source = "inferred"
+    if not tables:
+        raise ApiError("VALIDATION_FAILED", {"field": "import_ids"},
+                       "所选记录均不可导出（仅成功且行数据未过期的记录可导出）")
+    if payload.syntax == "upsert":
+        for table in tables.values():
+            keys = [k for k in (table.business_keys or table.primary_keys) if k in table.data_columns]
+            if not keys:
+                raise ApiError("VALIDATION_FAILED", {"field": "syntax"},
+                               f"表 {table.table} 没有业务键，无法生成 UPSERT，请改用普通 INSERT")
+    dialect_label = {"postgres": "PostgreSQL", "mysql": "MySQL", "dameng": "达梦 DM8"}[payload.dialect]
+    header = [
+        f"EasyImporter 导出 · 目标环境 {dialect_label} · "
+        f"{'DDL + 数据' if payload.content == 'both' else '仅 DDL' if payload.content == 'ddl' else '仅数据'}"
+        f" · {'UPSERT' if payload.syntax == 'upsert' else 'INSERT'}",
+        f"导出时间 {datetime.now(UTC).strftime('%Y-%m-%d %H:%M:%S UTC')} · 共 {len(tables)} 张表、{total_rows} 行",
+    ]
+    if skipped:
+        header.append("已跳过记录：" + "；".join(f"#{item['import_id']} {item['reason']}" for item in skipped))
+    try:
+        script = build_script(list(tables.values()), payload.dialect, payload.content,
+                              payload.syntax, payload.create_mode, payload.transaction,
+                              source_dialect, header)
+    except ExportError as exc:
+        raise ApiError("VALIDATION_FAILED", {"field": "target"}, str(exc)) from exc
+    if payload.preview:
+        return {
+            "tables": [{
+                "schema": table.schema, "table": table.table,
+                "import_ids": table.import_ids, "row_count": len(table.rows),
+                "columns": table.data_columns, "ddl_source": table.ddl_source,
+                "business_keys": table.business_keys or table.primary_keys,
+                "sample_rows": [{column: row.get(column) for column in table.data_columns}
+                                for row in table.rows[:20]],
+            } for table in tables.values()],
+            "total_rows": total_rows,
+            "skipped": skipped,
+            "warnings": warnings,
+            "sql_preview": "\n".join(script.splitlines()[:200]),
+            "sql_bytes": len(script.encode()),
+        }
+    filename = (f"easyimporter-{list(tables.values())[0].table}.sql" if len(tables) == 1
+                else f"easyimporter-export-{len(tables)}tables.sql")
+    return PlainTextResponse(script, media_type="application/sql",
+                             headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 @router.post("/workspaces/{workspace_id}/imports/preview-scope")

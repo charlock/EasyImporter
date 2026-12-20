@@ -159,6 +159,7 @@ export interface ImportTask {
   /** 提交时上传的源文件名（后端 0002 迁移新增列；老记录为空）。 */
   file_name: string;
   target_table: string;
+  datasource_type?: string;
   strategy: Strategy | "";
   row_count: number;
   processed: number;

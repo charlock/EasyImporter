@@ -6,9 +6,10 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRouter } from "vue-router";
-import { CircleX, Eye, Plus, Trash2 } from "@lucide/vue";
+import { CircleX, Download, Eye, Plus, Trash2 } from "@lucide/vue";
 
 import { api } from "@/api/client";
+import ExportSqlDialog from "@/components/import/ExportSqlDialog.vue";
 import ListShell from "@/components/list/ListShell.vue";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -55,6 +56,9 @@ const status = ref("all");
 const templateId = ref("all");
 const error = ref("");
 const selected = ref(new Set<number>());
+const exportTasks = ref<ImportTask[]>([]);
+const exportOpen = ref(false);
+const selectedTasks = computed(() => tasks.value.filter((task) => selected.value.has(task.id)));
 const deleteTarget = ref<ImportTask | null>(null);
 const deleteOpen = ref(false);
 const deleting = ref(false);
@@ -108,26 +112,41 @@ const columns = computed<ListColumn<ImportTask>[]>(() => {
       }),
     },
   ];
-  if (session.isAdmin) base.push({ key: "actions", header: t("common.actions"), kind: "actions" });
+  base.push({ key: "actions", header: t("common.actions"), kind: "actions" });
   return base;
 });
 
 function rowActions(task: ImportTask): ListAction[] {
-  return [
+  const actions: ListAction[] = [
     {
       label: t("import.viewDetails"),
       icon: Eye,
       onClick: () => router.push(`/imports/${task.id}`),
     },
     {
+      label: t("import.exportSql"),
+      icon: Download,
+      disabled: task.status !== "SUCCEEDED",
+      title: task.status === "SUCCEEDED" ? undefined : t("import.exportOnlySucceeded"),
+      onClick: () => openExport([task]),
+    },
+  ];
+  if (session.isAdmin) {
+    actions.push({
       label: t("import.deleteTask"),
       icon: Trash2,
       danger: true,
       disabled: !canDeleteImport(task.status),
       title: canDeleteImport(task.status) ? undefined : t("import.notDeletable"),
       onClick: () => openDelete(task),
-    },
-  ];
+    });
+  }
+  return actions;
+}
+
+function openExport(list: ImportTask[]): void {
+  exportTasks.value = list;
+  exportOpen.value = true;
 }
 
 async function load(): Promise<void> {
@@ -214,12 +233,15 @@ async function removeTask(): Promise<void> {
     :rows="tasks"
     :row-key="(task) => task.id"
     :total="total"
-    :actions="session.isAdmin ? rowActions : undefined"
+    :actions="rowActions"
     :error="error"
     :empty-title="t('dashboard.emptyImportsTitle')"
     :empty-hint="t('dashboard.emptyImportsHint')"
   >
     <template #actions>
+      <Button v-if="selected.size" variant="outline" @click="openExport(selectedTasks)">
+        <Download />{{ t("import.exportBatch", { n: selected.size }) }}
+      </Button>
       <Button as-child>
         <RouterLink to="/import"><Plus />{{ t("import.newImport") }}</RouterLink>
       </Button>
@@ -255,6 +277,8 @@ async function removeTask(): Promise<void> {
     </template>
   </ListShell>
   </div>
+
+  <ExportSqlDialog v-model:open="exportOpen" :workspace-id="workspaceId" :tasks="exportTasks" />
 
   <!-- 删除二次确认（后端为硬删除：任务 + 日志 + 错误 + 磁盘文件） -->
   <AlertDialog v-model:open="deleteOpen">

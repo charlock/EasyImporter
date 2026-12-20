@@ -6,7 +6,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRouter } from "vue-router";
-import { CircleX, Download, Eye, Plus, Trash2 } from "@lucide/vue";
+import { CircleX, Download, Eraser, Eye, Plus, Trash2 } from "@lucide/vue";
 
 import { api } from "@/api/client";
 import ListShell from "@/components/list/ListShell.vue";
@@ -55,6 +55,10 @@ const status = ref("all");
 const templateId = ref("all");
 const error = ref("");
 const selected = ref(new Set<number>());
+const clearTarget = ref<ImportTask | null>(null);
+const clearOpen = ref(false);
+const clearPreview = ref<{ matched: number; row_count: number; match_columns: string[]; warnings: string[] } | null>(null);
+const clearing = ref(false);
 const deleteTarget = ref<ImportTask | null>(null);
 const deleteOpen = ref(false);
 const deleting = ref(false);
@@ -129,6 +133,14 @@ function rowActions(task: ImportTask): ListAction[] {
   ];
   if (session.isAdmin) {
     actions.push({
+      label: task.cleared_at ? t("import.clearedBadge", { n: task.cleared_rows ?? 0 }) : t("import.clearData"),
+      icon: Eraser,
+      danger: true,
+      disabled: task.status !== "SUCCEEDED" || !!task.cleared_at,
+      title: task.status === "SUCCEEDED" ? undefined : t("import.exportOnlySucceeded"),
+      onClick: () => openClear(task),
+    });
+    actions.push({
       label: t("import.deleteTask"),
       icon: Trash2,
       danger: true,
@@ -183,6 +195,38 @@ watch([status, templateId], () => {
   else void load();
 });
 watch(() => [props.workspaceId, page.value, pageSize.value], load, { immediate: true });
+
+async function openClear(task: ImportTask): Promise<void> {
+  if (props.workspaceId == null) return;
+  clearTarget.value = task;
+  clearPreview.value = null;
+  clearOpen.value = true;
+  error.value = "";
+  try {
+    clearPreview.value = await api.post(
+      `/workspaces/${props.workspaceId}/imports/${task.id}/clear-data/preview`,
+    );
+  } catch (caught) {
+    error.value = errorMessage(caught);
+    clearOpen.value = false;
+  }
+}
+
+async function clearData(): Promise<void> {
+  if (props.workspaceId == null || clearTarget.value == null) return;
+  clearing.value = true;
+  error.value = "";
+  try {
+    await api.post(`/workspaces/${props.workspaceId}/imports/${clearTarget.value.id}/clear-data`);
+    clearOpen.value = false;
+    clearTarget.value = null;
+    await load();
+  } catch (caught) {
+    error.value = errorMessage(caught);
+  } finally {
+    clearing.value = false;
+  }
+}
 
 function openDelete(task: ImportTask): void {
   deleteTarget.value = task;
@@ -272,6 +316,42 @@ async function removeTask(): Promise<void> {
     </template>
   </ListShell>
   </div>
+
+  <!-- 清除已导入数据：先预览匹配行数与警告，再确认 -->
+  <AlertDialog v-model:open="clearOpen">
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>{{ t("import.clearDataTitle") }} #{{ clearTarget?.id }}</AlertDialogTitle>
+        <AlertDialogDescription>
+          {{ t("import.clearDataHint", { table: clearTarget?.target_table ?? "" }) }}
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <div v-if="clearPreview" class="space-y-2 text-sm">
+        <p>
+          {{
+            t("import.clearDataPreview", {
+              rows: clearPreview.row_count,
+              matched: clearPreview.matched,
+              columns: clearPreview.match_columns.join(", "),
+            })
+          }}
+        </p>
+        <p v-for="warning in clearPreview.warnings" :key="warning" class="text-destructive">
+          {{ warning }}
+        </p>
+      </div>
+      <p v-else class="text-sm text-muted-foreground">{{ t("common.loading") }}</p>
+      <AlertDialogFooter>
+        <AlertDialogCancel>{{ t("common.cancel") }}</AlertDialogCancel>
+        <AlertDialogAction
+          :disabled="!clearPreview || clearPreview.matched === 0 || clearing"
+          @click="clearData"
+        >
+          {{ t("import.clearDataConfirm", { matched: clearPreview?.matched ?? 0 }) }}
+        </AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
 
   <!-- 删除二次确认（后端为硬删除：任务 + 日志 + 错误 + 磁盘文件） -->
   <AlertDialog v-model:open="deleteOpen">

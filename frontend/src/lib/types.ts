@@ -173,6 +173,8 @@ export interface ImportTask {
   created_at: string | null;
   started_at: string | null;
   finished_at: string | null;
+  cleared_at?: string | null;
+  cleared_rows?: number;
 }
 
 export interface ImportLog {

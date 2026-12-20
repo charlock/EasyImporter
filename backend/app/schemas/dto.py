@@ -289,6 +289,8 @@ class ImportOut(BaseModel):
     created_at: datetime | None = None
     started_at: datetime | None = None
     finished_at: datetime | None = None
+    cleared_at: datetime | None = None
+    cleared_rows: int = 0
 
 
 class ImportLogOut(BaseModel):

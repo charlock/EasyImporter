@@ -242,6 +242,54 @@ class TargetDatabase:
             deleted += conn.execute(text(sql), params).rowcount or 0
         return deleted
 
+    def _match_clauses(self, columns: list[str], tuples: list[tuple],
+                       offset: int) -> tuple[str, dict]:
+        """精确匹配子句：每行一组 AND（空值 IS NULL 或空串），行间 OR。"""
+        quoted = [quote_ident(column, self.dialect) for column in columns]
+        clauses = []
+        params: dict = {}
+        for index, values in enumerate(tuples):
+            terms = []
+            for column_index, (column, quoted_column) in enumerate(zip(columns, quoted)):
+                value = values[column_index]
+                if value is None or value == "":
+                    terms.append(f"({quoted_column} IS NULL OR {quoted_column} = '')")
+                else:
+                    key = f"p{offset + index}_{column_index}"
+                    params[key] = value
+                    terms.append(f"{quoted_column} = :{key}")
+            clauses.append("(" + " AND ".join(terms) + ")")
+        return " OR ".join(clauses), params
+
+    def count_matching(self, schema: str | None, table: str, columns: list[str],
+                       tuples: list[tuple]) -> int:
+        qualified = _qualified(self.dialect, schema or "", table)
+        total = 0
+        chunk = 100
+        with self.engine.connect() as conn:
+            for start in range(0, len(tuples), chunk):
+                part = tuples[start:start + chunk]
+                where, params = self._match_clauses(columns, part, start)
+                total += conn.execute(
+                    text(f"SELECT COUNT(*) FROM {qualified} WHERE {where}"), params
+                ).scalar() or 0
+        return total
+
+    def delete_matching(self, schema: str | None, table: str, columns: list[str],
+                        tuples: list[tuple]) -> int:
+        """一个事务内按精确匹配删除，返回删除行数。"""
+        qualified = _qualified(self.dialect, schema or "", table)
+        deleted = 0
+        chunk = 100
+        with self.engine.begin() as conn:
+            for start in range(0, len(tuples), chunk):
+                part = tuples[start:start + chunk]
+                where, params = self._match_clauses(columns, part, start)
+                deleted += conn.execute(
+                    text(f"DELETE FROM {qualified} WHERE {where}"), params
+                ).rowcount or 0
+        return deleted
+
     def _write_batch(self, conn: Connection, qualified: str, plan: WritePlan, batch: list[dict],
                      result: WriteResult) -> None:
         quoted = [quote_ident(column, self.dialect) for column in plan.columns]

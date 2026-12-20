@@ -76,6 +76,7 @@ def _out(task: ImportTask, operator: str = "", datasource_type: str = "") -> Imp
         counts_exact=task.counts_exact, error_count=task.error_count, failure_code=task.failure_code,
         failure_message=task.failure_message, created_at=task.created_at, started_at=task.started_at,
         finished_at=task.finished_at,
+        cleared_at=task.cleared_at, cleared_rows=task.cleared_rows,
     )
 
 
@@ -563,6 +564,130 @@ def export_sql(workspace_id: int, payload: ExportSqlIn,
                 else f"easyimporter-export-{len(tables)}tables.sql")
     return PlainTextResponse(script, media_type="application/sql",
                              headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+def _clear_plan(db: Session, task: ImportTask):
+    """清除已导入数据的匹配计划：匹配列、去重元组、警告。
+
+    匹配列优先业务键（模板定义），无业务键时用全部映射列精确匹配。
+    行值清洗与 worker/导出口径一致（类型转换、默认值、常量；自定义列
+    保留填入值）。另备 legacy 元组：修复前 require_input 常量被模板空值
+    覆盖写入，精确匹配不到时用空值再匹配。
+    """
+    version = db.get(TemplateVersion, (task.template_id, task.template_version))
+    datasource = db.get(Datasource, task.datasource_id)
+    if version is None or datasource is None:
+        raise ApiError("NOT_FOUND")
+    if not task.rows_path or not Path(task.rows_path).exists():
+        raise ApiError("IMPORT_FILES_EXPIRED")
+    raw_rows = read_rows(task.rows_path)
+    mapping = Mapping.model_validate(version.mapping)
+    mapped = mapped_columns(mapping)
+    operator = db.get(User, task.operator_id)
+    rows: list[dict] = []
+    try:
+        table_schema = get_target(datasource).get_table_schema(
+            task.target_schema or None, task.target_table)
+        rules = [rule for rule in build_rules(table_schema.columns, version.rule_overrides)
+                 if rule.db_column in mapped]
+        for raw in raw_rows:
+            cleaned, _errors, _defaults = validate_row(rules, raw, int(raw.get("_row", 0)))
+            rows.append(cleaned)
+    except ApiError:
+        raise
+    except Exception:
+        rows = [{column: raw.get(column) for column in mapped} for raw in raw_rows]
+    for constant in mapping.constants:
+        if constant.require_input:
+            continue
+        value = resolve_constant(constant.value, task, operator.username if operator else "")
+        for row in rows:
+            row[constant.db_column] = value
+    keys = [key for key in version.business_keys if key in mapped]
+    columns = keys or sorted(mapped)
+    tuples = list({tuple(row.get(column) for column in columns) for row in rows})
+    legacy_columns = [constant.db_column for constant in mapping.constants
+                      if constant.require_input and constant.db_column in columns]
+    legacy_tuples = None
+    if legacy_columns:
+        legacy_tuples = list({
+            tuple(None if column in legacy_columns else row.get(column) for column in columns)
+            for row in rows})
+    warnings = []
+    if task.strategy == "UPSERT":
+        warnings.append("该记录为 UPSERT 策略：被更新的存量行删除后无法恢复原值")
+    if task.strategy == "REPLACE_SCOPE":
+        warnings.append("该记录为范围替换策略：当时被删除的旧数据无法恢复")
+    if not keys:
+        warnings.append("模板未定义业务键，按全部映射列精确匹配")
+    return datasource, columns, tuples, legacy_tuples, warnings
+
+
+def _clear_match(db: Session, task: ImportTask):
+    datasource, columns, tuples, legacy_tuples, warnings = _clear_plan(db, task)
+    target = get_target(datasource)
+    try:
+        matched = target.count_matching(task.target_schema, task.target_table, columns, tuples)
+        mode = "exact"
+        if matched == 0 and legacy_tuples:
+            legacy_matched = target.count_matching(
+                task.target_schema, task.target_table, columns, legacy_tuples)
+            if legacy_matched:
+                matched, tuples, mode = legacy_matched, legacy_tuples, "legacy"
+                warnings.append("按自定义列为空匹配（修复前填入值未写入目标库）")
+    except Exception as exc:
+        raise ApiError("DATASOURCE_UNREACHABLE", {"reason": type(exc).__name__}) from exc
+    return target, columns, tuples, matched, mode, warnings
+
+
+@router.post("/workspaces/{workspace_id}/imports/{import_id}/clear-data/preview")
+def clear_data_preview(workspace_id: int, import_id: int,
+                       user: User = Depends(require_admin_write),
+                       db: Session = Depends(get_session)):
+    ensure_member(db, user, workspace_id)
+    task = _task(db, workspace_id, import_id)
+    if task.status != SUCCEEDED:
+        raise ApiError("VALIDATION_FAILED", {"field": "status"}, "仅成功记录可清除已导入数据")
+    if task.cleared_at is not None:
+        raise ApiError("VALIDATION_FAILED", {"field": "status"}, "该记录已清除过")
+    _target, columns, _tuples, matched, mode, warnings = _clear_match(db, task)
+    if matched > task.row_count:
+        warnings.append(f"匹配行数 {matched} 多于本记录行数 {task.row_count}，可能含同键存量数据")
+    return {"import_id": task.id, "target_schema": task.target_schema,
+            "target_table": task.target_table, "row_count": task.row_count,
+            "matched": matched, "match_columns": columns, "match_mode": mode,
+            "warnings": warnings}
+
+
+@router.post("/workspaces/{workspace_id}/imports/{import_id}/clear-data")
+def clear_data(workspace_id: int, import_id: int,
+               user: User = Depends(require_admin_write),
+               db: Session = Depends(get_session)):
+    """清除本记录已写入目标库的数据（管理员、成功记录、仅一次）。
+
+    目标库一个事务内精确匹配删除；记录保留并标记 cleared_at/cleared_rows，
+    执行日志留痕。删记录本身仍走 DELETE 记录接口。
+    """
+    ensure_member(db, user, workspace_id)
+    task = _task(db, workspace_id, import_id)
+    if task.status != SUCCEEDED:
+        raise ApiError("VALIDATION_FAILED", {"field": "status"}, "仅成功记录可清除已导入数据")
+    if task.cleared_at is not None:
+        raise ApiError("VALIDATION_FAILED", {"field": "status"}, "该记录已清除过")
+    target, columns, tuples, matched, mode, _warnings = _clear_match(db, task)
+    try:
+        deleted = target.delete_matching(task.target_schema, task.target_table, columns, tuples)
+    except Exception as exc:
+        raise ApiError("DATASOURCE_UNREACHABLE", {"reason": type(exc).__name__}) from exc
+    task.cleared_at = datetime.now(UTC)
+    task.cleared_rows = deleted
+    db.add(ImportLog(import_id=task.id, level="WARNING", code="DATA_CLEARED",
+                     params={"deleted": deleted, "matched": matched, "mode": mode,
+                             "columns": columns},
+                     message=f"管理员 {user.username} 清除已导入数据 {deleted} 行"))
+    db.commit()
+    operator = db.get(User, task.operator_id)
+    return _out(task, operator.username if operator else "")
 
 
 @router.post("/workspaces/{workspace_id}/imports/preview-scope")

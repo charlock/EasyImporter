@@ -226,3 +226,47 @@ def test_export_keeps_require_input_constant(env, monkeypatch):
     sample = preview.json()["tables"][0]["sample_rows"][0]
     assert sample["period"] == "202612"
     assert "'202612'" in preview.json()["sql_preview"]
+
+
+class _ClearTarget(_FakeTarget):
+    """记录 count/delete 调用的替身：精确匹配 0 行、legacy 空值匹配 1 行。"""
+
+    def __init__(self):
+        self.deleted = None
+
+    def count_matching(self, schema, table, columns, tuples):
+        return len(tuples)
+
+    def delete_matching(self, schema, table, columns, tuples):
+        self.deleted = (schema, table, columns, tuples)
+        return 1
+
+
+def test_clear_data_preview_execute_and_mark(env, monkeypatch):
+    client, _tmp = env
+    workspace_id, template_id, headers = _setup(client, monkeypatch)
+    import_id = _submit(client, workspace_id, template_id, headers, "S1")
+    _set_status(env, import_id, SUCCEEDED)
+    fake = _ClearTarget()
+    monkeypatch.setattr("app.api.imports.get_target", lambda item: fake)
+
+    preview = client.post(
+        f"/api/v1/workspaces/{workspace_id}/imports/{import_id}/clear-data/preview",
+        headers=headers)
+    assert preview.status_code == 200, preview.text
+    body = preview.json()
+    assert body["matched"] == 1
+    assert body["match_columns"] == ["serial_no", "month"]
+
+    cleared = client.post(
+        f"/api/v1/workspaces/{workspace_id}/imports/{import_id}/clear-data",
+        headers=headers)
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["cleared_rows"] == 1
+    assert cleared.json()["cleared_at"]
+    assert fake.deleted[1] == "bills"
+
+    again = client.post(
+        f"/api/v1/workspaces/{workspace_id}/imports/{import_id}/clear-data",
+        headers=headers)
+    assert again.status_code == 422

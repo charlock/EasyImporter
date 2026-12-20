@@ -221,6 +221,8 @@ class ImportTask(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancel_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    cleared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cleared_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     retry_of: Mapped[int | None] = mapped_column(ForeignKey("imports.id"))
 
 

@@ -10,7 +10,6 @@ import {
   Redo2,
   Search,
   Undo2,
-  Zap,
 } from "@lucide/vue";
 import type { CellChangePayload, ViewerApi } from "ooxml-excel-editor/core";
 
@@ -689,11 +688,12 @@ async function submit(): Promise<void> {
       </Select>
       <!-- 文件名过长时截断，避免把停靠栏撑到换行（1440px 下停靠栏须保持单行 53px）；悬停看全名。 -->
       <span
+        v-if="sourceFile"
         class="flex min-w-0 max-w-40 shrink-0 items-center gap-1 truncate text-sm text-muted-foreground"
-        :title="sourceFile?.name"
+        :title="sourceFile.name"
       >
         <FileSpreadsheet class="size-4 shrink-0" />
-        {{ sourceFile?.name ?? t("import.noFile") }}
+        {{ sourceFile.name }}
       </span>
       <span v-if="mapped.length" class="shrink-0 text-sm">
         {{ mapped.length }} {{ t("import.rows") }} · {{ problems }} {{ t("import.errors") }}
@@ -709,9 +709,6 @@ async function submit(): Promise<void> {
           <input type="file" accept=".xlsx" class="hidden" :disabled="viewer.parsing.value || !template" @change="onFile" />
           {{ t("import.selectFile") }}
         </label>
-      </Button>
-      <Button variant="outline" size="sm" class="shrink-0" :disabled="!template" @click="drawerOpen = true">
-        <Zap class="mr-1 size-4" />{{ t("template.quickImport") }}
       </Button>
       <!-- 查找/撤销/重做与导出收进「更多」：这几个按钮放外面会把停靠栏撑到两行
         （1440px 下 93px）。实测复刻：只收查找/撤销/重做仍不够，导出也一并收进才单行。 -->
@@ -802,7 +799,7 @@ async function submit(): Promise<void> {
       </ExcelViewerHost>
     </div>
     <div v-else>
-      <label class="grid min-h-[320px] cursor-pointer place-items-center rounded-lg border border-dashed px-4 py-16 text-sm text-muted-foreground hover:border-muted-foreground">
+      <label class="grid min-h-40 cursor-pointer place-items-center rounded-lg border border-dashed px-4 py-8 text-sm text-muted-foreground hover:border-muted-foreground">
         <input type="file" accept=".xlsx" class="hidden" :disabled="viewer.parsing.value || !template" @change="onFile" />
         <span>{{ viewer.parsing.value ? t("import.parsing") : t("import.drop") }}</span>
       </label>

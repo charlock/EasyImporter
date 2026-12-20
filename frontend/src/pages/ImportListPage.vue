@@ -47,6 +47,7 @@ const session = useSession();
 const STATUSES: ImportStatus[] = ["QUEUED", "RUNNING", "COMMITTING", "SUCCEEDED", "FAILED", "CANCELLED", "UNKNOWN"];
 
 const tasks = ref<ImportTask[]>([]);
+const loading = ref(true);
 const templates = ref<Template[]>([]);
 const total = ref(0);
 const page = ref(1);
@@ -159,6 +160,7 @@ function openBatchExport(): void {
 async function load(): Promise<void> {
   if (props.workspaceId == null) return;
   error.value = "";
+  loading.value = true;
   try {
     const result = await api.get<Page<ImportTask>>(`/workspaces/${props.workspaceId}/imports`, {
       page: page.value,
@@ -172,6 +174,8 @@ async function load(): Promise<void> {
     selected.value = new Set([...selected.value].filter((id) => result.items.some((task) => task.id === id)));
   } catch (caught) {
     error.value = errorMessage(caught);
+  } finally {
+    loading.value = false;
   }
 }
 
@@ -273,6 +277,7 @@ async function removeTask(): Promise<void> {
     :row-key="(task) => task.id"
     :total="total"
     :actions="rowActions"
+    :loading="loading"
     :error="error"
     :empty-title="t('dashboard.emptyImportsTitle')"
     :empty-hint="t('dashboard.emptyImportsHint')"

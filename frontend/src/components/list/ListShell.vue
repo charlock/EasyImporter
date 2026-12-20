@@ -6,7 +6,7 @@
 <script setup lang="ts" generic="T">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { MoreHorizontal, Search } from "@lucide/vue";
+import { Search } from "@lucide/vue";
 
 import EmptyState from "@/components/EmptyState.vue";
 import PageHeader from "@/components/PageHeader.vue";
@@ -14,13 +14,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -61,8 +56,11 @@ const props = withDefaults(
     emptyTitle?: string;
     emptyHint?: string;
     pageSizes?: number[];
+    /** 首次加载中：显示骨架占位，不闪空状态/空操作。 */
+    loading?: boolean;
+    showPagination?: boolean;
   }>(),
-  { selectable: true, pageSizes: () => [10, 20, 50] },
+  { selectable: true, pageSizes: () => [10, 20, 50], showPagination: true },
 );
 
 const page = defineModel<number>("page", { required: true });
@@ -126,8 +124,11 @@ function cellSub(value: ListCellValue): string[] {
       {{ t("list.selectedOf", { selected: selected.size, total }) }}
     </p>
 
+    <div v-if="loading" class="space-y-2" aria-busy="true">
+      <Skeleton v-for="index in 6" :key="index" class="h-11 w-full" />
+    </div>
     <EmptyState
-      v-if="!rows.length"
+      v-else-if="!rows.length"
       :title="search ? t('common.empty') : (emptyTitle ?? t('common.empty'))"
       :hint="search ? undefined : emptyHint"
     >
@@ -139,15 +140,15 @@ function cellSub(value: ListCellValue): string[] {
           <TableRow>
             <TableHead v-if="selectable" class="w-10">
               <Checkbox
-                :checked="allSelected ? true : someSelected ? 'indeterminate' : false"
+                :model-value="allSelected ? true : someSelected ? 'indeterminate' : false"
                 :aria-label="t('list.selectedOf', { selected: selected.size, total })"
-                @update:checked="toggleAll"
+                @update:model-value="toggleAll"
               />
             </TableHead>
             <TableHead
               v-for="column in columns"
               :key="column.key"
-              :class="[column.kind === 'actions' ? 'w-[70px] text-right' : '', column.headerClass]"
+              :class="[column.kind === 'actions' ? 'text-right whitespace-nowrap' : '', column.headerClass]"
             >
               {{ column.header }}
             </TableHead>
@@ -161,33 +162,32 @@ function cellSub(value: ListCellValue): string[] {
           >
             <TableCell v-if="selectable">
               <Checkbox
-                :checked="selected.has(rowKey(row))"
+                :model-value="selected.has(rowKey(row))"
                 :aria-label="`#${rowKey(row)}`"
-                @update:checked="(checked: boolean | 'indeterminate') => toggleOne(rowKey(row), checked)"
+                @update:model-value="(checked: boolean | 'indeterminate') => toggleOne(rowKey(row), checked)"
               />
             </TableCell>
             <template v-for="column in columns" :key="column.key">
-              <TableCell v-if="column.kind === 'actions'" class="text-right">
-                <DropdownMenu v-if="actions">
-                  <DropdownMenuTrigger as-child>
-                    <Button variant="ghost" size="icon" class="h-8 w-8">
-                      <MoreHorizontal class="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      v-for="(action, index) in actions(row)"
-                      :key="index"
-                      :class="action.danger ? 'text-destructive' : ''"
-                      :disabled="action.disabled"
-                      :title="action.title"
-                      @click="action.onClick()"
-                    >
-                      <component :is="action.icon" v-if="action.icon" class="mr-2 h-4 w-4" />
-                      {{ action.label }}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+              <TableCell v-if="column.kind === 'actions'" class="text-right whitespace-nowrap">
+                <div v-if="actions" class="flex flex-nowrap justify-end gap-1.5">
+                  <Button
+                    v-for="(action, index) in actions(row)"
+                    :key="index"
+                    variant="outline"
+                    size="sm"
+                    class="shrink-0 whitespace-nowrap"
+                    :class="action.danger ? 'text-destructive hover:text-destructive' : ''"
+                    :disabled="action.disabled"
+                    :title="action.title"
+                    @click="action.onClick()"
+                  >
+                    <component :is="action.icon" v-if="action.icon" class="size-4" />
+                    {{ action.label }}
+                  </Button>
+                </div>
+              </TableCell>
+              <TableCell v-else-if="$slots[`cell-${column.key}`]" :class="column.class">
+                <slot :name="`cell-${column.key}`" :row="row" />
               </TableCell>
               <TableCell v-else-if="column.kind === 'link'" :class="column.class">
                 <RouterLink :to="column.cell(row).to" class="font-medium hover:underline">
@@ -234,7 +234,7 @@ function cellSub(value: ListCellValue): string[] {
       </Table>
 
       <!-- 底部：每页行数 + 数字分页（tasks 页同款：Prev / 页码 / Next + 第 x / y 页） -->
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div v-if="showPagination" class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 text-sm text-muted-foreground">
           <span>{{ t("list.rowsPerPage") }}</span>
           <Select :model-value="String(pageSize)" @update:model-value="onPageSize">
@@ -248,7 +248,7 @@ function cellSub(value: ListCellValue): string[] {
         </div>
         <div class="flex items-center gap-1">
           <Button variant="outline" size="sm" :disabled="page <= 1" @click="page -= 1">
-            {{ t("common.prev") }}
+            {{ t("list.prevPage") }}
           </Button>
           <template v-for="(item, index) in pages" :key="index">
             <span v-if="item === '…'" class="px-1 text-sm text-muted-foreground">…</span>
@@ -263,7 +263,7 @@ function cellSub(value: ListCellValue): string[] {
             </Button>
           </template>
           <Button variant="outline" size="sm" :disabled="page >= totalPages" @click="page += 1">
-            {{ t("common.next") }}
+            {{ t("list.nextPage") }}
           </Button>
         </div>
         <span class="text-sm text-muted-foreground">

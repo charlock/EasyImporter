@@ -5,9 +5,8 @@ import { Pencil, Plus, Trash2 } from "@lucide/vue";
 import { toast } from "vue-sonner";
 
 import { api } from "@/api/client";
-import EmptyState from "@/components/EmptyState.vue";
-import PageHeader from "@/components/PageHeader.vue";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import ListShell from "@/components/list/ListShell.vue";
+import type { ListAction, ListColumn } from "@/components/list/listTypes";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,14 +37,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { errorMessage } from "@/lib/errors";
 import type { User, Workspace } from "@/lib/types";
 import { useSession } from "@/stores/session";
@@ -54,6 +45,25 @@ const { t } = useI18n();
 const session = useSession();
 
 const users = ref<User[]>([]);
+const loading = ref(true);
+const page = ref(1);
+const pageSize = ref(20);
+const selected = ref(new Set<number>());
+const columns = computed<ListColumn<Workspace>[]>(() => [
+  { key: "name", header: t("common.name"), kind: "text",
+    cell: (item) => ({ type: "text", text: item.name }) },
+  { key: "description", header: t("common.description"), kind: "text",
+    cell: (item) => ({ type: "text", text: item.description }) },
+  { key: "members", header: t("workspaces.members"), kind: "text",
+    cell: (item) => ({ type: "text", text: t("workspaces.memberCount", { n: item.member_count }) }) },
+  { key: "actions", header: t("common.actions"), kind: "actions" },
+]);
+function rowActions(item: Workspace): ListAction[] {
+  return [
+    { label: t("workspaces.rename"), icon: Pencil, onClick: () => openRename(item) },
+    { label: t("common.delete"), icon: Trash2, danger: true, onClick: () => openDelete(item) },
+  ];
+}
 const error = ref("");
 const createOpen = ref(false);
 const renameOpen = ref(false);
@@ -69,10 +79,13 @@ const memberIds = ref<Set<number>>(new Set());
 const importers = computed(() => users.value.filter((user) => user.role !== "admin"));
 
 async function loadUsers(): Promise<void> {
+  loading.value = true;
   try {
     users.value = await api.get<User[]>("/users");
   } catch (caught) {
     error.value = errorMessage(caught);
+  } finally {
+    loading.value = false;
   }
 }
 
@@ -174,7 +187,24 @@ void loadUsers();
 
 <template>
   <div class="space-y-6">
-    <PageHeader :title="t('workspaces.title')" :description="t('workspaces.description')">
+    <ListShell
+      v-model:page="page"
+      v-model:page-size="pageSize"
+      v-model:selected="selected"
+      :title="t('workspaces.title')"
+      :description="t('workspaces.description')"
+      :columns="columns"
+      :rows="session.workspaces"
+      :row-key="(item) => item.id"
+      :total="session.workspaces.length"
+      :actions="rowActions"
+      :error="error"
+      :loading="loading"
+      :selectable="false"
+      :show-pagination="false"
+      :empty-title="t('dashboard.emptyWorkspacesTitle')"
+      :empty-hint="t('dashboard.emptyWorkspacesHint')"
+    >
       <template #actions>
         <Dialog v-model:open="createOpen">
           <DialogTrigger as-child>
@@ -200,46 +230,10 @@ void loadUsers();
           </DialogContent>
         </Dialog>
       </template>
-    </PageHeader>
-
-    <Alert v-if="error" variant="destructive">
-      <AlertDescription>{{ error }}</AlertDescription>
-    </Alert>
-
-    <EmptyState
-      v-if="!session.workspaces.length"
-      :title="t('dashboard.emptyWorkspacesTitle')"
-      :hint="t('dashboard.emptyWorkspacesHint')"
-    >
-      <Button @click="createOpen = true"><Plus />{{ t("workspaces.create") }}</Button>
-    </EmptyState>
-    <Table v-else>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{{ t("common.name") }}</TableHead>
-          <TableHead>{{ t("common.description") }}</TableHead>
-          <TableHead>{{ t("workspaces.members") }}</TableHead>
-          <TableHead>{{ t("common.actions") }}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        <TableRow v-for="item in session.workspaces" :key="item.id">
-          <TableCell class="font-medium">{{ item.name }}</TableCell>
-          <TableCell class="text-muted-foreground">{{ item.description }}</TableCell>
-          <TableCell>{{ t("workspaces.memberCount", { n: item.member_count }) }}</TableCell>
-          <TableCell>
-            <div class="flex gap-2">
-              <Button variant="outline" size="sm" @click="openRename(item)">
-                <Pencil />{{ t("workspaces.rename") }}
-              </Button>
-              <Button variant="outline" size="sm" @click="openDelete(item)">
-                <Trash2 />{{ t("common.delete") }}
-              </Button>
-            </div>
-          </TableCell>
-        </TableRow>
-      </TableBody>
-    </Table>
+      <template #empty-actions>
+        <Button @click="createOpen = true"><Plus />{{ t("workspaces.create") }}</Button>
+      </template>
+    </ListShell>
 
     <Card>
       <CardHeader>

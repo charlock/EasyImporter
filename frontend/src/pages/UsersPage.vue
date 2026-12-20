@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { Plus } from "@lucide/vue";
 import { toast } from "vue-sonner";
 
 import { api } from "@/api/client";
-import PageHeader from "@/components/PageHeader.vue";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import ListShell from "@/components/list/ListShell.vue";
+import type { ListAction, ListColumn } from "@/components/list/listTypes";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -27,14 +27,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { errorMessage } from "@/lib/errors";
 import type { Role, User } from "@/lib/types";
 import { useSession } from "@/stores/session";
@@ -43,6 +35,22 @@ const { t } = useI18n();
 const session = useSession();
 
 const users = ref<User[]>([]);
+const loading = ref(true);
+const page = ref(1);
+const pageSize = ref(20);
+const selected = ref(new Set<number>());
+const columns = computed<ListColumn<User>[]>(() => [
+  { key: "username", header: t("auth.username"), kind: "text",
+    cell: (user) => ({ type: "text", text: user.username }) },
+  { key: "role", header: t("admin.role"), kind: "text",
+    cell: (user) => ({ type: "text", text: user.role }) },
+  { key: "active", header: t("admin.active"), kind: "text",
+    cell: (user) => ({ type: "text", text: String(user.is_active) }) },
+  { key: "actions", header: t("common.actions"), kind: "actions" },
+]);
+function rowActions(user: User): ListAction[] {
+  return [{ label: t("users.resetPassword"), onClick: () => openReset(user) }];
+}
 const error = ref("");
 const createOpen = ref(false);
 const resetOpen = ref(false);
@@ -52,10 +60,13 @@ const form = ref({ username: "", password: "", role: "importer" as Role });
 
 async function load(): Promise<void> {
   error.value = "";
+  loading.value = true;
   try {
     users.value = await api.get<User[]>("/users");
   } catch (caught) {
     error.value = errorMessage(caught);
+  } finally {
+    loading.value = false;
   }
 }
 
@@ -110,7 +121,22 @@ void load();
 
 <template>
   <div class="space-y-6">
-    <PageHeader :title="t('users.title')" :description="t('users.description')">
+    <ListShell
+      v-model:page="page"
+      v-model:page-size="pageSize"
+      v-model:selected="selected"
+      :title="t('users.title')"
+      :description="t('users.description')"
+      :columns="columns"
+      :rows="users"
+      :row-key="(user) => user.id"
+      :total="users.length"
+      :actions="rowActions"
+      :error="error"
+      :loading="loading"
+      :selectable="false"
+      :show-pagination="false"
+    >
       <template #actions>
         <Dialog v-model:open="createOpen">
           <DialogTrigger as-child>
@@ -154,54 +180,29 @@ void load();
           </DialogContent>
         </Dialog>
       </template>
-    </PageHeader>
-
-    <Alert v-if="error" variant="destructive">
-      <AlertDescription>{{ error }}</AlertDescription>
-    </Alert>
-
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{{ t("auth.username") }}</TableHead>
-          <TableHead>{{ t("admin.role") }}</TableHead>
-          <TableHead>{{ t("admin.active") }}</TableHead>
-          <TableHead>{{ t("common.actions") }}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        <TableRow v-for="user in users" :key="user.id">
-          <TableCell class="font-medium">{{ user.username }}</TableCell>
-          <TableCell>
-            <Select
-              :model-value="user.role"
-              :disabled="user.id === session.me?.id"
-              @update:model-value="(value) => updateUser(user, { role: value as Role })"
-            >
-              <SelectTrigger class="w-28">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="importer">{{ t("role.importer") }}</SelectItem>
-                <SelectItem value="admin">{{ t("role.admin") }}</SelectItem>
-              </SelectContent>
-            </Select>
-          </TableCell>
-          <TableCell>
-            <Switch
-              :model-value="user.is_active"
-              :disabled="user.id === session.me?.id"
-              @update:model-value="(value) => updateUser(user, { is_active: value === true })"
-            />
-          </TableCell>
-          <TableCell>
-            <Button variant="outline" size="sm" @click="openReset(user)">
-              {{ t("users.resetPassword") }}
-            </Button>
-          </TableCell>
-        </TableRow>
-      </TableBody>
-    </Table>
+      <template #cell-role="{ row: user }">
+        <Select
+          :model-value="user.role"
+          :disabled="user.id === session.me?.id"
+          @update:model-value="(value) => updateUser(user, { role: value as Role })"
+        >
+          <SelectTrigger class="w-28">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="importer">{{ t("role.importer") }}</SelectItem>
+            <SelectItem value="admin">{{ t("role.admin") }}</SelectItem>
+          </SelectContent>
+        </Select>
+      </template>
+      <template #cell-active="{ row: user }">
+        <Switch
+          :model-value="user.is_active"
+          :disabled="user.id === session.me?.id"
+          @update:model-value="(value) => updateUser(user, { is_active: value === true })"
+        />
+      </template>
+    </ListShell>
 
     <Dialog v-model:open="resetOpen">
       <DialogContent>

@@ -86,7 +86,7 @@ export default {
   list: {
     selectedOf: "{selected} of {total} row(s) selected",
     rowsPerPage: "Rows per page",
-    pageOf: "Page {page} of {pages}",
+    pageOf: "Page {page} of {pages}", prevPage: "Previous", nextPage: "Next",
   },
   detail: {
     preview: "Preview", expand: "Expand", exitExpand: "Exit fullscreen",

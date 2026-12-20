@@ -82,7 +82,7 @@ export default {
   list: {
     selectedOf: "已选 {selected} / 共 {total} 行",
     rowsPerPage: "每页行数",
-    pageOf: "第 {page} / {pages} 页",
+    pageOf: "第 {page} / {pages} 页", prevPage: "上一页", nextPage: "下一页",
   },
   detail: {
     preview: "预览", expand: "放大", exitExpand: "退出放大",

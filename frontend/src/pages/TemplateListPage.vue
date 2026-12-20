@@ -43,6 +43,7 @@ const router = useRouter();
 const session = useSession();
 
 const templates = ref<Template[]>([]);
+const loading = ref(true);
 const datasources = ref<Datasource[]>([]);
 const error = ref("");
 const deleteTarget = ref<Template | null>(null);
@@ -151,6 +152,7 @@ function rowActions(item: Template): ListAction[] {
 
 async function loadAll(id: number): Promise<void> {
   error.value = "";
+  loading.value = true;
   try {
     const [list, sources] = await Promise.all([
       // 列表页要展示已归档行（带“已归档”徽章），显式传参；模板下拉等其他调用方默认不含归档。
@@ -161,6 +163,8 @@ async function loadAll(id: number): Promise<void> {
     datasources.value = sources;
   } catch (caught) {
     error.value = errorMessageWithDetail(caught);
+  } finally {
+    loading.value = false;
   }
 }
 
@@ -170,6 +174,7 @@ watch(
     if (id == null) {
       templates.value = [];
       datasources.value = [];
+      loading.value = false;
       return;
     }
     await loadAll(id);
@@ -230,6 +235,7 @@ async function removeTemplate(): Promise<void> {
     :empty-title="t('dashboard.emptyTemplatesTitle')"
     :empty-hint="t('dashboard.emptyTemplatesHint')"
     show-search
+    :loading="loading"
   >
     <template #actions>
       <Button v-if="session.isAdmin && workspaceId != null" as-child>

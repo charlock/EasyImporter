@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { Plus } from "@lucide/vue";
 import { toast } from "vue-sonner";
 
 import { api } from "@/api/client";
-import EmptyState from "@/components/EmptyState.vue";
-import PageHeader from "@/components/PageHeader.vue";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import ListShell from "@/components/list/ListShell.vue";
+import type { ListAction, ListColumn } from "@/components/list/listTypes";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,12 +35,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableRow,
-} from "@/components/ui/table";
 import { errorMessage } from "@/lib/errors";
 import type { Datasource, DbType } from "@/lib/types";
 
@@ -49,6 +42,23 @@ defineProps<{ workspaceId: number | null }>();
 const { t } = useI18n();
 
 const datasources = ref<Datasource[]>([]);
+const loading = ref(true);
+const page = ref(1);
+const pageSize = ref(20);
+const selected = ref(new Set<number>());
+const columns = computed<ListColumn<Datasource>[]>(() => [
+  { key: "name", header: t("common.name"), kind: "text",
+    cell: (item) => ({ type: "text", text: item.name }) },
+  { key: "conn", header: t("datasource.title"), kind: "text",
+    cell: (item) => ({ type: "text", text: `${item.db_type} · ${item.host}:${item.port}/${item.database}` }) },
+  { key: "actions", header: t("common.actions"), kind: "actions" },
+]);
+function rowActions(item: Datasource): ListAction[] {
+  return [
+    { label: t("datasource.test"), onClick: () => test(item.id) },
+    { label: t("common.delete"), danger: true, onClick: () => openDelete(item) },
+  ];
+}
 const creating = ref(false);
 const deleteOpen = ref(false);
 const deleteTarget = ref<Datasource | null>(null);
@@ -66,10 +76,13 @@ const form = ref({
 
 // 数据源是全局资源，由管理员维护，不属于某个工作区。
 async function load(): Promise<void> {
+  loading.value = true;
   try {
     datasources.value = await api.get<Datasource[]>("/datasources");
   } catch (caught) {
     error.value = errorMessage(caught);
+  } finally {
+    loading.value = false;
   }
 }
 
@@ -117,7 +130,21 @@ async function remove(): Promise<void> {
 
 <template>
   <div class="space-y-6">
-    <PageHeader :title="t('datasource.title')">
+    <ListShell
+      v-model:page="page"
+      v-model:page-size="pageSize"
+      v-model:selected="selected"
+      :title="t('datasource.title')"
+      :columns="columns"
+      :rows="datasources"
+      :row-key="(item) => item.id"
+      :total="datasources.length"
+      :actions="rowActions"
+      :error="error"
+      :loading="loading"
+      :selectable="false"
+      :show-pagination="false"
+    >
       <template #actions>
         <Dialog v-model:open="creating">
           <DialogTrigger as-child>
@@ -174,33 +201,7 @@ async function remove(): Promise<void> {
           </DialogContent>
         </Dialog>
       </template>
-    </PageHeader>
-
-    <Alert v-if="error" variant="destructive">
-      <AlertDescription>{{ error }}</AlertDescription>
-    </Alert>
-
-    <EmptyState v-if="!datasources.length" :title="t('common.empty')" />
-    <Table v-else>
-      <TableBody>
-        <TableRow v-for="item in datasources" :key="item.id">
-          <TableCell class="font-medium">{{ item.name }}</TableCell>
-          <TableCell class="text-muted-foreground">
-            {{ item.db_type }} · {{ item.host }}:{{ item.port }}/{{ item.database }}
-          </TableCell>
-          <TableCell>
-            <div class="flex justify-end gap-2">
-              <Button variant="outline" size="sm" @click="test(item.id)">
-                {{ t("datasource.test") }}
-              </Button>
-              <Button variant="outline" size="sm" @click="openDelete(item)">
-                {{ t("common.delete") }}
-              </Button>
-            </div>
-          </TableCell>
-        </TableRow>
-      </TableBody>
-    </Table>
+    </ListShell>
 
     <AlertDialog v-model:open="deleteOpen">
       <AlertDialogContent>

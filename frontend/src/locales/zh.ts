@@ -1,6 +1,6 @@
 export default {
   app: { name: "EasyImporter", subtitle: "Excel 导入工具", tagline: "把整理表格、对字段、导入变成一次配置、反复使用的模板" },
-  nav: { imports: "导入记录", password: "修改密码", import: "导入", templates: "模板", datasources: "数据源", admin: "管理", logout: "退出", dashboard: "概览", users: "用户管理", workspaces: "工作区管理", settings: "设置", groupMain: "导入", groupAdmin: "管理", groupSystem: "系统" },
+  nav: { imports: "导入记录", password: "修改密码", import: "新建导入", templates: "模板", datasources: "数据源", admin: "管理", logout: "退出", dashboard: "概览", users: "用户管理", workspaces: "工作区管理", settings: "设置", groupMain: "导入", groupAdmin: "管理", groupSystem: "系统" },
   theme: { light: "浅色", dark: "深色", system: "跟随系统", title: "主题" },
   auth: {
     login: "登录", username: "用户名", password: "密码", submit: "登录",
@@ -153,6 +153,23 @@ export default {
   },
   role: { admin: "管理员", importer: "导入员" },
   grid: { rowNo: "行号", defaultHint: "将使用默认值 {value}" },
+  home: {
+    title: "工作区向导", greeting: "{name}，欢迎回来",
+    subtitle: "按步骤完成今天的导入工作",
+    stepWorkspace: "确认工作区", stepWorkspaceDesc: "当前工作区：{name}。如需切换，用顶部切换器。",
+    stepWorkspaceNone: "你还没有被分配工作区，请联系管理员。",
+    stepWorkspaceCreate: "先创建一个工作区，再配置模板与成员。",
+    createWorkspace: "创建工作区",
+    stepTemplate: "准备模板", stepTemplateDesc: "已有 {n} 个模板可用，导入时选择其一。",
+    stepTemplateNoneAdmin: "还没有模板。先建一个，把表头映射配置好。",
+    stepTemplateNone: "还没有可用模板，请联系管理员配置。",
+    stepImport: "上传并导入", stepImportDesc: "选模板、传 Excel、校验通过后提交写入。",
+    stepResult: "查看结果", stepResultDesc: "最近 {n} 个任务，成功 {ok} 个。",
+    stepResultFailed: "有 {n} 个任务失败，先处理再继续。",
+    stepResultNone: "完成第一次导入后，结果与错误报告会出现在这里。",
+    goImport: "开始导入", viewResults: "查看导入记录", manageTemplates: "管理模板",
+    recent: "最近导入",
+  },
   dashboard: {
     title: "概览", description: "导入任务与资源一览",
     workspaces: "工作区", templates: "模板", datasources: "数据源", imports: "导入任务",

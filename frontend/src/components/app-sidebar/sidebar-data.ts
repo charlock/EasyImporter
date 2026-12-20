@@ -1,13 +1,9 @@
 import {
-  Database,
   FileSpreadsheet,
   FileUp,
-  FolderCog,
   History,
-  LayoutDashboard,
   LayoutTemplate,
-  Settings,
-  Users,
+  ShieldCheck,
   type LucideIcon,
 } from "@lucide/vue";
 
@@ -19,35 +15,16 @@ export interface NavItem {
   admin?: boolean;
 }
 
-export interface NavGroup {
-  labelKey: string;
-  items: NavItem[];
-}
-
 export const brandIcon = FileSpreadsheet;
 
-export const navGroups: NavGroup[] = [
-  {
-    labelKey: "nav.groupMain",
-    items: [
-      { to: "/dashboard", titleKey: "nav.dashboard", icon: LayoutDashboard },
-      { to: "/import", titleKey: "nav.import", icon: FileUp },
-      { to: "/imports", titleKey: "nav.imports", icon: History },
-      { to: "/templates", titleKey: "nav.templates", icon: LayoutTemplate },
-    ],
-  },
-  {
-    labelKey: "nav.groupAdmin",
-    items: [
-      { to: "/datasources", titleKey: "nav.datasources", icon: Database, admin: true },
-      { to: "/users", titleKey: "nav.users", icon: Users, admin: true },
-      { to: "/workspaces", titleKey: "nav.workspaces", icon: FolderCog, admin: true },
-    ],
-  },
-  {
-    labelKey: "nav.groupSystem",
-    items: [
-      { to: "/settings", titleKey: "nav.settings", icon: Settings },
-    ],
-  },
+/**
+ * 精简后菜单（2026-12-20 方案 B）：导入员 2 项、管理员 4 项，无分组标签。
+ * 概览已删（主动作区/失败警示/趋势并入导入记录页）；模板仅管理员；
+ * 数据源/用户/工作区合并为「管理」三标签；设置只在用户菜单。
+ */
+export const navItems: NavItem[] = [
+  { to: "/import", titleKey: "nav.import", icon: FileUp },
+  { to: "/imports", titleKey: "nav.imports", icon: History },
+  { to: "/templates", titleKey: "nav.templates", icon: LayoutTemplate, admin: true },
+  { to: "/admin", titleKey: "nav.admin", icon: ShieldCheck, admin: true },
 ];

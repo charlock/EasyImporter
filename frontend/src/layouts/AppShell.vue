@@ -86,7 +86,7 @@ const localeOptions: { value: Locale; label: string }[] = [
       >
         <SidebarTrigger class="-ml-1" />
         <Separator orientation="vertical" class="mr-2 h-4" />
-        <Breadcrumb>
+        <Breadcrumb v-if="route.params.id != null">
           <BreadcrumbList>
             <template v-for="(crumb, index) in crumbs" :key="index">
               <BreadcrumbItem>
@@ -100,7 +100,7 @@ const localeOptions: { value: Locale; label: string }[] = [
           </BreadcrumbList>
         </Breadcrumb>
         <div class="flex-1" />
-        <WorkspaceSelect v-model="workspaceId" :workspaces="session.workspaces" />
+        <WorkspaceSelect v-if="route.meta.workspace" v-model="workspaceId" :workspaces="session.workspaces" />
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
             <Button variant="ghost" size="icon" :aria-label="t('theme.title')">

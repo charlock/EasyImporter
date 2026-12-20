@@ -7,6 +7,8 @@ declare module "vue-router" {
     /** 面包屑与侧边栏高亮用的 i18n key，如 nav.import */
     titleKey?: string;
     admin?: boolean;
+    /** 页面随顶栏工作区切换器变化（否则隐藏切换器，避免误解）。 */
+    workspace?: boolean;
   }
 }
 
@@ -18,20 +20,21 @@ const router = createRouter({
       path: "/",
       component: () => import("@/layouts/AppShell.vue"),
       children: [
-        { path: "", redirect: "/dashboard" },
-        { path: "dashboard", component: () => import("@/pages/DashboardPage.vue"), meta: { titleKey: "nav.dashboard" } },
-        { path: "import", component: () => import("@/pages/ImportPage.vue"), meta: { titleKey: "nav.import" } },
-        { path: "imports", component: () => import("@/pages/ImportListPage.vue"), meta: { titleKey: "nav.imports" } },
+        { path: "", redirect: "/home" },
+        { path: "dashboard", redirect: "/home" },
+        { path: "home", component: () => import("@/pages/WorkspaceHomePage.vue"), meta: { titleKey: "home.title", workspace: true } },
+        { path: "import", component: () => import("@/pages/ImportPage.vue"), meta: { titleKey: "nav.import", workspace: true } },
+        { path: "imports", component: () => import("@/pages/ImportListPage.vue"), meta: { titleKey: "nav.imports", workspace: true } },
         { path: "imports/:id", component: () => import("@/pages/ImportDetailPage.vue"), meta: { titleKey: "nav.imports" } },
-        { path: "templates", component: () => import("@/pages/TemplateListPage.vue"), meta: { titleKey: "nav.templates" } },
+        { path: "templates", component: () => import("@/pages/TemplateListPage.vue"), meta: { admin: true, titleKey: "nav.templates", workspace: true } },
         { path: "templates/new", component: () => import("@/pages/TemplateEditorPage.vue"), meta: { admin: true, titleKey: "nav.templates" } },
         { path: "templates/:id", component: () => import("@/pages/TemplateEditorPage.vue"), meta: { admin: true, titleKey: "nav.templates" } },
-        { path: "datasources", component: () => import("@/pages/DatasourcePage.vue"), meta: { admin: true, titleKey: "nav.datasources" } },
-        { path: "users", component: () => import("@/pages/UsersPage.vue"), meta: { admin: true, titleKey: "nav.users" } },
-        { path: "workspaces", component: () => import("@/pages/WorkspacesPage.vue"), meta: { admin: true, titleKey: "nav.workspaces" } },
+        { path: "datasources", redirect: { path: "/admin", query: { tab: "datasources" } } },
+        { path: "users", redirect: { path: "/admin", query: { tab: "users" } } },
+        { path: "workspaces", redirect: { path: "/admin", query: { tab: "workspaces" } } },
         { path: "settings", component: () => import("@/pages/SettingsPage.vue"), meta: { titleKey: "nav.settings" } },
         { path: "password", component: () => import("@/pages/PasswordPage.vue"), meta: { titleKey: "nav.password" } },
-        { path: "admin", redirect: "/users" },
+        { path: "admin", component: () => import("@/pages/AdminPage.vue"), meta: { admin: true, titleKey: "nav.admin" } },
         { path: ":pathMatch(.*)*", component: () => import("@/pages/NotFoundPage.vue") },
       ],
     },

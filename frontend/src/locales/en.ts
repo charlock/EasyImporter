@@ -1,6 +1,6 @@
 export default {
   app: { name: "EasyImporter", subtitle: "Excel import tool", tagline: "Turn tidying, mapping and importing into a reusable template" },
-  nav: { imports: "History", password: "Password", import: "Import", templates: "Templates", datasources: "Datasources", admin: "Admin", logout: "Sign out", dashboard: "Dashboard", users: "Users", workspaces: "Workspaces", settings: "Settings", groupMain: "Import", groupAdmin: "Admin", groupSystem: "System" },
+  nav: { imports: "History", password: "Password", import: "New import", templates: "Templates", datasources: "Datasources", admin: "Admin", logout: "Sign out", dashboard: "Dashboard", users: "Users", workspaces: "Workspaces", settings: "Settings", groupMain: "Import", groupAdmin: "Admin", groupSystem: "System" },
   theme: { light: "Light", dark: "Dark", system: "System", title: "Theme" },
   auth: {
     login: "Sign in", username: "Username", password: "Password", submit: "Sign in",
@@ -158,6 +158,23 @@ export default {
   },
   role: { admin: "Admin", importer: "Importer" },
   grid: { rowNo: "Row", defaultHint: "Will use default {value}" },
+  home: {
+    title: "Workspace guide", greeting: "Welcome back, {name}",
+    subtitle: "Follow the steps to finish today's imports",
+    stepWorkspace: "Confirm workspace", stepWorkspaceDesc: "Current workspace: {name}. Switch from the top bar if needed.",
+    stepWorkspaceNone: "You have no workspace yet. Please contact an admin.",
+    stepWorkspaceCreate: "Create a workspace first, then set up templates and members.",
+    createWorkspace: "Create workspace",
+    stepTemplate: "Prepare a template", stepTemplateDesc: "{n} templates ready. Pick one when importing.",
+    stepTemplateNoneAdmin: "No templates yet. Create one and map the headers.",
+    stepTemplateNone: "No templates available yet. Please contact an admin.",
+    stepImport: "Upload and import", stepImportDesc: "Pick a template, upload Excel, validate, then submit.",
+    stepResult: "Check results", stepResultDesc: "{n} recent tasks, {ok} succeeded.",
+    stepResultFailed: "{n} tasks failed. Handle them first.",
+    stepResultNone: "After your first import, results and error reports appear here.",
+    goImport: "Start importing", viewResults: "View import history", manageTemplates: "Manage templates",
+    recent: "Recent imports",
+  },
   dashboard: {
     title: "Dashboard", description: "Import tasks and resources at a glance",
     workspaces: "Workspaces", templates: "Templates", datasources: "Datasources", imports: "Imports",

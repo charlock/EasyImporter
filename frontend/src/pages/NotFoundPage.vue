@@ -13,7 +13,7 @@ const router = useRouter();
     <p class="text-6xl font-bold text-muted-foreground">404</p>
     <p class="text-lg font-medium">{{ t("common.empty") }}</p>
     <div class="flex gap-2">
-      <Button @click="router.push('/')">{{ t("nav.dashboard") }}</Button>
+      <Button @click="router.push('/')">{{ t("nav.imports") }}</Button>
       <Button variant="outline" @click="router.back()">{{ t("common.back") }}</Button>
     </div>
   </div>

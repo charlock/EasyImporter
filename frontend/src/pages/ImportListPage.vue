@@ -5,11 +5,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
-import { Eye, Plus, Trash2 } from "@lucide/vue";
+import { RouterLink, useRouter } from "vue-router";
+import { CircleX, Eye, Plus, Trash2 } from "@lucide/vue";
 
 import { api } from "@/api/client";
 import ListShell from "@/components/list/ListShell.vue";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   importStatusTone,
   type ListAction,
@@ -57,6 +58,9 @@ const selected = ref(new Set<number>());
 const deleteTarget = ref<ImportTask | null>(null);
 const deleteOpen = ref(false);
 const deleting = ref(false);
+/** 概览页并入本页顶部（2026-12-20 方案 B）：最近 100 条算失败数与 7 天趋势。 */
+const recent = ref<ImportTask[]>([]);
+const failedCount = computed(() => recent.value.filter((item) => item.status === "FAILED").length);
 
 /** 列定义：kind 与单元格表达一一对应（同列一种渲染、一种交互）。 */
 const columns = computed<ListColumn<ImportTask>[]>(() => {
@@ -150,6 +154,12 @@ watch(
   async (id) => {
     templateId.value = "all";
     templates.value = id == null ? [] : await api.get<Template[]>(`/workspaces/${id}/templates`).catch(() => []);
+    recent.value =
+      id == null
+        ? []
+        : (await api
+            .get<Page<ImportTask>>(`/workspaces/${id}/imports`, { page: 1, size: 100 })
+            .catch(() => null))?.items ?? [];
   },
   { immediate: true },
 );
@@ -185,6 +195,16 @@ async function removeTask(): Promise<void> {
 </script>
 
 <template>
+  <div class="space-y-6">
+    <Alert v-if="failedCount > 0 && status !== 'FAILED'" variant="destructive" class="flex items-center justify-between gap-3">
+      <AlertDescription class="flex items-center gap-2">
+        <CircleX class="size-4 shrink-0" />{{ t("dashboard.failedAlert", { n: failedCount }) }}
+      </AlertDescription>
+      <Button variant="outline" size="sm" @click="status = 'FAILED'">
+        {{ t("dashboard.failedAction") }}
+      </Button>
+    </Alert>
+
   <ListShell
     v-model:page="page"
     v-model:page-size="pageSize"
@@ -234,6 +254,7 @@ async function removeTask(): Promise<void> {
       </Select>
     </template>
   </ListShell>
+  </div>
 
   <!-- 删除二次确认（后端为硬删除：任务 + 日志 + 错误 + 磁盘文件） -->
   <AlertDialog v-model:open="deleteOpen">

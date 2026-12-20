@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import { ChevronsUpDown, KeyRound, LogOut, Settings } from "@lucide/vue";
+import { ChevronsUpDown, LogOut, Settings } from "@lucide/vue";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -18,7 +18,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -28,7 +27,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useSession } from "@/stores/session";
 
-import { brandIcon, navGroups } from "./sidebar-data";
+import { brandIcon, navItems } from "./sidebar-data";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -36,17 +35,10 @@ const router = useRouter();
 const session = useSession();
 const { isMobile } = useSidebar();
 
-const groups = computed(() =>
-  navGroups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) => !item.admin || session.isAdmin),
-    }))
-    .filter((group) => group.items.length > 0),
-);
+const items = computed(() => navItems.filter((item) => !item.admin || session.isAdmin));
 
 function isActive(to: string): boolean {
-  if (to === "/dashboard") return route.path === "/dashboard" || route.path === "/";
+  if (to === "/imports") return route.path === "/" || route.path.startsWith("/imports");
   return route.path === to || route.path.startsWith(`${to}/`);
 }
 
@@ -79,11 +71,10 @@ async function logout(): Promise<void> {
     </SidebarHeader>
 
     <SidebarContent>
-      <SidebarGroup v-for="group in groups" :key="group.labelKey">
-        <SidebarGroupLabel>{{ t(group.labelKey) }}</SidebarGroupLabel>
+      <SidebarGroup>
         <SidebarGroupContent>
           <SidebarMenu>
-            <SidebarMenuItem v-for="item in group.items" :key="item.to">
+            <SidebarMenuItem v-for="item in items" :key="item.to">
               <SidebarMenuButton as-child :is-active="isActive(item.to)" :tooltip="t(item.titleKey)">
                 <RouterLink :to="item.to">
                   <component :is="item.icon" />
@@ -125,10 +116,6 @@ async function logout(): Promise<void> {
               align="start"
               :side-offset="4"
             >
-              <DropdownMenuItem @click="router.push('/password')">
-                <KeyRound />
-                {{ t("nav.password") }}
-              </DropdownMenuItem>
               <DropdownMenuItem @click="router.push('/settings')">
                 <Settings />
                 {{ t("nav.settings") }}

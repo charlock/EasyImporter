@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { CircleCheck, FileSpreadsheet } from "@lucide/vue";
+import { CircleCheck } from "@lucide/vue";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -53,9 +53,7 @@ async function submit(): Promise<void> {
         class="pointer-events-none absolute inset-0 opacity-[0.14] [background-image:linear-gradient(to_right,currentColor_1px,transparent_1px),linear-gradient(to_bottom,currentColor_1px,transparent_1px)] [background-size:44px_44px]"
       />
       <div class="relative flex items-center gap-3">
-        <span class="grid size-10 place-items-center rounded-lg bg-primary-foreground/15">
-          <FileSpreadsheet class="size-5" />
-        </span>
+        <img src="/logo.svg" alt="EasyImporter" class="size-10 shrink-0 rounded-lg" />
         <div>
           <p class="text-lg font-semibold leading-tight">{{ t("app.name") }}</p>
           <p class="text-sm opacity-80">{{ t("app.subtitle") }}</p>
@@ -76,9 +74,7 @@ async function submit(): Promise<void> {
     <section class="flex items-center justify-center px-4 py-10">
       <div class="w-full max-w-sm space-y-6">
         <div class="flex items-center gap-3 lg:hidden">
-          <span class="grid size-10 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <FileSpreadsheet class="size-5" />
-          </span>
+          <img src="/logo.svg" alt="EasyImporter" class="size-10 shrink-0 rounded-lg" />
           <div>
             <p class="text-lg font-semibold leading-tight">{{ t("app.name") }}</p>
             <p class="text-sm text-muted-foreground">{{ t("app.subtitle") }}</p>

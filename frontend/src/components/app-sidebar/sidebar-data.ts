@@ -1,5 +1,4 @@
 import {
-  FileSpreadsheet,
   FileUp,
   History,
   LayoutTemplate,
@@ -14,8 +13,6 @@ export interface NavItem {
   /** 仅管理员可见 */
   admin?: boolean;
 }
-
-export const brandIcon = FileSpreadsheet;
 
 /**
  * 精简后菜单（2026-12-20 方案 B）：导入员 2 项、管理员 4 项，无分组标签。

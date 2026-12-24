@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useSession } from "@/stores/session";
 
-import { brandIcon, navItems } from "./sidebar-data";
+import { navItems } from "./sidebar-data";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -55,11 +55,7 @@ async function logout(): Promise<void> {
         <SidebarMenuItem>
           <SidebarMenuButton size="lg" as-child>
             <RouterLink to="/">
-              <div
-                class="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground"
-              >
-                <component :is="brandIcon" class="size-4" />
-              </div>
+              <img src="/logo.svg" alt="EasyImporter" class="size-8 shrink-0 rounded-lg" />
               <div class="grid flex-1 text-left text-sm leading-tight">
                 <span class="truncate font-semibold">EasyImporter</span>
                 <span class="truncate text-xs">{{ t("app.subtitle") }}</span>
